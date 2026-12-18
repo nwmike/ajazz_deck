@@ -5,3 +5,10 @@ out/
 tests/out/
 .venv/
 venv/
+
+# Local notes for AI coding assistants (not part of the project)
+CLAUDE.md
+.claude/
+
+# Original full-size photos (resized copies live in docs/img/)
+images/
