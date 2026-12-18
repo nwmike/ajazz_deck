@@ -1,1 +1,146 @@
 # ajazz_deck
+
+An open-source driver and browser-based editor for the **Ajazz AKP153E** stream deck
+(15 LCD keys plus a side LCD strip). It talks to the deck directly over USB HID, so you
+don't need the vendor's closed-source app.
+
+![Music page, Future theme](docs/img/future_music.png)
+
+*Rendered by `tests/render_pages.py`; the editor previews show exactly what the deck shows.*
+
+> **Status:** used daily on macOS (Apple silicon, Python 3.12). **Windows 11 is untested**
+> (the code paths exist; reports welcome). Linux is untested but probably close (needs a
+> udev rule, see below). Only the AKP153**E** has been measured. Other Ajazz/Mirabox
+> models may need changes: please [open an issue](../../issues/new/choose).
+
+## Features
+
+- **Browser editor** at `http://localhost:8765`: pages, drag keys to swap them, upload
+  icons or use app icons, a searchable library of 7,000+ Material Design Icons, and a
+  shortcut recorder.
+- **Actions:** open an app, file or URL; send a keyboard shortcut or media key; type
+  text; run a shell command; switch pages.
+- **Pages that follow the app in front.** Give a page a list of apps (names or bundle IDs)
+  and it appears when one of them is in front. Browsing, Music and Coding presets are
+  included; edit or delete them.
+- **Live keys:** now playing (Apple Music, Spotify), weather (Open-Meteo, no API key),
+  CPU, memory, battery, clock.
+- **Side strip:** the current track while music plays, system status otherwise; or a
+  fixed clock, weather, text or image.
+- **Two themes:** *Future* (dark HUD) and *Classic* (solid-color keys).
+- Starts at login on macOS (`install_mac.sh`). Reconnects by itself if the deck is unplugged.
+
+<img src="docs/img/classic_home.png" alt="Home page, Classic theme" width="520">
+
+## Quick start
+
+Requires Python 3.9+.
+
+```bash
+git clone https://github.com/nwmike/ajazz_deck.git
+cd ajazz_deck
+pip3 install -r requirements.txt     # hidapi pillow pynput psutil
+python3 ajazz_deck.py --open         # starts the driver and opens the editor
+```
+
+Close the vendor app first: only one program can own the deck at a time.
+
+### macOS: start at login
+
+```bash
+bash install_mac.sh              # install (and start now)
+bash install_mac.sh uninstall    # remove
+tail -f ~/Library/Logs/ajazz_deck.log
+```
+
+### Windows 11 (untested)
+
+```powershell
+py -m pip install -r requirements.txt
+py ajazz_deck.py --open
+```
+
+Now playing isn't implemented on Windows yet, and there is no start-at-login script yet.
+See [the roadmap](docs/ROADMAP.md).
+
+### Linux (untested)
+
+Give your user access to the deck with a udev rule, then replug it:
+
+```bash
+echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", ATTRS{idProduct}=="3010", MODE="0660", TAG+="uaccess"' \
+  | sudo tee /etc/udev/rules.d/70-ajazz-akp153e.rules
+sudo udevadm control --reload-rules
+```
+
+Automatic page switching isn't supported on Linux.
+
+## Permissions (macOS)
+
+macOS asks for these the first time each one is needed. If it doesn't, add them by hand
+in **System Settings → Privacy & Security**:
+
+| Permission | Why | What to allow |
+|---|---|---|
+| **Allow accessories to connect** | The deck doesn't show up until this is allowed. | Approve the deck when prompted. |
+| **Accessibility** | Shortcut and "type text" keys. | The Python app that runs the driver. Under launchd that's `…/Python.framework/Versions/3.x/Resources/Python.app`: press **+**, then **Cmd+Shift+G** to paste the path. `install_mac.sh` prints the exact path. |
+| **Automation** | Now playing, and a fallback for detecting the app in front. | Python → Music, Spotify, System Events. |
+
+## Settings
+
+Everything you change in the editor is saved to one folder, wherever the script lives:
+
+- macOS: `~/Library/Application Support/AjazzDeck/`
+- Windows: `%APPDATA%\AjazzDeck\`
+
+`config.json` is plain JSON. The driver notices hand edits and applies them. Icons you
+upload go in `icons/` beside it.
+
+Options: `--open` opens the editor in your browser. The environment variables
+`AJAZZ_PORT` (default `8765`) and `AJAZZ_DATA` (settings folder) override the defaults.
+
+The editor only listens on `127.0.0.1` and rejects requests from other sites, because
+keys can run shell commands.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "Waiting for deck" / deck not detected | macOS: allow it under **Allow accessories to connect**, then replug. Close the vendor app. Run `python3 tools/ajazz_probe.py list` (with the driver stopped) to see what the OS reports. |
+| Keys stay blank or show garbage | Probably a different hardware revision (packet size or image format). Open a [device report](../../issues/new/choose) with the `list` output. |
+| Shortcut / text keys do nothing | Grant **Accessibility** to the exact Python the driver runs with (see above), then restart the driver. |
+| Now playing is empty | Grant **Automation** for Music/Spotify. It only asks apps that are already running. |
+| "Port 8765 is busy" | The driver is already running (maybe at login). Use that one, or set `AJAZZ_PORT`. |
+| Pages don't switch with the app | Check the page's app list in the editor against the name or bundle ID in the log's `Front app:` lines. |
+
+## Development
+
+```bash
+cd tests
+python3 test_page_switch.py       # simulated key presses against a fake HID device
+python3 render_pages.py out/      # renders every page in both themes to PNGs
+```
+
+Both use the fake `hid` module in `tests/fakehid/`, so no hardware is needed. Everything
+known about the hardware is in **[docs/PROTOCOL.md](docs/PROTOCOL.md)**, and
+`tools/ajazz_probe.py` reproduces each measurement. Planned work is in
+[docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Credits
+
+This project builds on earlier work on the original AKP153:
+
+- [OpenDeck](https://github.com/nekename/OpenDeck) and its AKP153 plugin
+- the [`mirajazz`](https://crates.io/crates/mirajazz) Rust crate
+- `pyajazz`
+- ZCube's AKP153 protocol notes
+
+The E revision differs (1024-byte packets, 100 px keys, a different HID usage), which is
+why this driver exists. Icons are from [Material Design Icons](https://pictogrammers.com/library/mdi/);
+weather data from [Open-Meteo](https://open-meteo.com/).
+
+Not affiliated with Ajazz or Mirabox.
+
+## License
+
+[MIT](LICENSE)

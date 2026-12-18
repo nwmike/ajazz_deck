@@ -1,0 +1,44 @@
+name: Different Ajazz / Mirabox model
+description: Report a deck that isn't the AKP153E, or one that doesn't behave like it
+labels: [new-device]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model name
+      description: As printed on the box or the label underneath, e.g. AKP153, AKP153E, AKP03, Mirabox 293S
+    validations:
+      required: true
+  - type: textarea
+    id: label
+    attributes:
+      label: Photo of the device label
+      description: Drag a photo of the sticker on the bottom (model and S/N prefix) into this box.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Device list
+      description: |
+        Close the vendor app and stop this driver, then paste the output of
+        `python3 tools/ajazz_probe.py list`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: listen
+    attributes:
+      label: Key presses (optional)
+      description: Output of `python3 tools/ajazz_probe.py listen` while you press keys 1, 2 and 15.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: What works and what doesn't
