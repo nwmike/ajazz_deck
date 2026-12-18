@@ -4,9 +4,7 @@ An open-source driver and browser-based editor for the **Ajazz AKP153E** stream 
 (15 LCD keys plus a side LCD strip). It talks to the deck directly over USB HID, so you
 don't need the vendor's closed-source app.
 
-![Music page, Future theme](docs/img/future_music.png)
-
-*Rendered by `tests/render_pages.py`; the editor previews show exactly what the deck shows.*
+![The AKP153E running ajazz_deck: Home page with app, clipboard and media keys, and the current track on the side strip](docs/img/deck_home_classic.jpg)
 
 > **Status:** used daily on macOS (Apple silicon, Python 3.12). **Windows 11 is untested**
 > (the code paths exist; reports welcome). Linux is untested but probably close (needs a
@@ -30,7 +28,9 @@ don't need the vendor's closed-source app.
 - **Two themes:** *Future* (dark HUD) and *Classic* (solid-color keys).
 - Starts at login on macOS (`install_mac.sh`). Reconnects by itself if the deck is unplugged.
 
-<img src="docs/img/classic_home.png" alt="Home page, Classic theme" width="520">
+| Future theme | Browsing page | Music page |
+|---|---|---|
+| ![Home page in the Future theme](docs/img/deck_home_future.jpg) | ![Browsing page: back, forward, tabs, zoom](docs/img/deck_browsing.jpg) | ![Music page: now playing, transport and volume keys](docs/img/deck_music.jpg) |
 
 ## Quick start
 

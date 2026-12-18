@@ -26,7 +26,7 @@ The code paths exist but have never run on Windows.
 
 - [x] Repo: `nwmike/ajazz_deck`. Still to do on GitHub: add a description and topics. Repo name suggestion: `ajazz-deck` (or `akp153e-deck`). Add topics: ajazz,
       akp153e, stream-deck, mirabox, hid.
-- [x] `README.md` (uses rendered PNGs from `tests/render_pages.py`; still wants a real photo/GIF of the deck): what it is and who it's for (AKP153E owners stuck with the vendor app),
+- [x] `README.md` (with photos of the deck; a GIF of auto page switching would still be nice): what it is and who it's for (AKP153E owners stuck with the vendor app),
       a photo/GIF of the deck, feature list, quick start per OS, permissions section
      , troubleshooting (deck not detected → accessory permission;
       blank keys → packet size; shortcuts do nothing → Accessibility), credits to prior
