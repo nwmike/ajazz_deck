@@ -24,7 +24,7 @@ The code paths exist but have never run on Windows.
 
 ## 2. GitHub release prep
 
-- [x] Repo: `nwmike/ajazz_deck`. Still to do on GitHub: add a description and topics. Repo name suggestion: `ajazz-deck` (or `akp153e-deck`). Add topics: ajazz,
+- [x] Repo: `nwmike/ajazz_deck`, description and topics set. Repo name suggestion: `ajazz-deck` (or `akp153e-deck`). Add topics: ajazz,
       akp153e, stream-deck, mirabox, hid.
 - [x] `README.md` (with photos of the deck; a GIF of auto page switching would still be nice): what it is and who it's for (AKP153E owners stuck with the vendor app),
       a photo/GIF of the deck, feature list, quick start per OS, permissions section
