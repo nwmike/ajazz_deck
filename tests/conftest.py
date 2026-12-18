@@ -1,7 +1,9 @@
 """Shared setup: fake hid, throwaway settings folder, icon font, clean live data.
 
-Runs before any test module imports ajazz_deck, so the module picks up the fake `hid`
-and the temporary AJAZZ_DATA instead of your real settings.
+Runs before any test module imports the ajazz_deck package, so it picks up the fake `hid`
+and the temporary AJAZZ_DATA instead of your real settings. Tests import the module that
+owns a name (`from ajazz_deck import config`) and monkeypatch it where it is looked up,
+e.g. runner.Deck, not device.Deck.
 """
 import copy
 import os
@@ -32,15 +34,10 @@ def _seed_icon_font():
 
 _seed_icon_font()
 
-import ajazz_deck as A  # noqa: E402
+from ajazz_deck import live  # noqa: E402
 import hid  # noqa: E402  (the fake)
 
-_LIVE0 = copy.deepcopy(A.LIVE)
-
-
-@pytest.fixture
-def deck():
-    return A
+_LIVE0 = copy.deepcopy(live.LIVE)
 
 
 @pytest.fixture
@@ -55,11 +52,11 @@ def fake_hid():
 @pytest.fixture(autouse=True)
 def clean_live():
     """Each test starts with no live data (nothing playing, no weather)."""
-    with A.LIVE_LOCK:
-        A.LIVE.clear()
-        A.LIVE.update(copy.deepcopy(_LIVE0))
-    with A._weather_lock:
-        A._weather.clear()
+    with live.LIVE_LOCK:
+        live.LIVE.clear()
+        live.LIVE.update(copy.deepcopy(_LIVE0))
+    with live._weather_lock:
+        live._weather.clear()
     yield
 
 

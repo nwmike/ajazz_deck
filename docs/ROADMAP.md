@@ -44,9 +44,9 @@ The code paths exist but have never run on Windows.
 
 ## 3. Code health (do before or alongside the release)
 
-- [ ] Split `ajazz_deck.py` into a package (`ajazz_deck/{device,render,live,server,
-      actions,config}.py` + `editor.html` as a real file) with a thin
-      `ajazz_deck.py`/`python -m ajazz_deck` entry point. Keep single-command startup.
+- [x] Split `ajazz_deck.py` into a package (`ajazz_deck/{common,device,config,live,render,
+      apps,actions,state,server,runner}.py` + `editor.html` as a real file) with a thin
+      `ajazz_deck.py`/`python -m ajazz_deck` entry point. Single-command startup kept.
 - [x] Turn `tests/` into pytest (132 tests, ~1 s; turned up and fixed a driver crash on invalid key colors): migration (v1→v5 additive, Spotify→Apple Music swap
       only for preset key), `pos_to_hw` round trip, `page_for_app` name/bundle-id
       matching, render smoke tests for every live type × theme, release-redraw regression.

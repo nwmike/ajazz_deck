@@ -1,0 +1,240 @@
+"""Live data: front app, now playing, system stats, weather, and the live_loop thread."""
+import copy
+import json
+import re
+import subprocess
+import threading
+import time
+from urllib.parse import quote
+
+from .common import psutil
+from .common import IS_MAC, IS_WIN, http_get
+
+LIVE = {"cpu": None, "mem": None, "bat": None, "charging": False,
+        "np": None, "front": "", "recent": []}
+LIVE_LOCK = threading.Lock()
+
+
+def live_get(key):
+    with LIVE_LOCK:
+        v = LIVE.get(key)
+        return copy.deepcopy(v)
+
+
+# -- weather (Open-Meteo, free, no key)
+WMO = {
+    0: ("weather-sunny", "weather-night", "Clear"),
+    1: ("weather-partly-cloudy", "weather-night-partly-cloudy", "Mostly clear"),
+    2: ("weather-partly-cloudy", "weather-night-partly-cloudy", "Partly cloudy"),
+    3: ("weather-cloudy", "weather-cloudy", "Cloudy"),
+    45: ("weather-fog", "weather-fog", "Fog"), 48: ("weather-fog", "weather-fog", "Fog"),
+    51: ("weather-rainy", "weather-rainy", "Drizzle"), 53: ("weather-rainy", "weather-rainy", "Drizzle"),
+    55: ("weather-rainy", "weather-rainy", "Drizzle"), 56: ("weather-rainy", "weather-rainy", "Icy drizzle"),
+    57: ("weather-rainy", "weather-rainy", "Icy drizzle"),
+    61: ("weather-rainy", "weather-rainy", "Light rain"), 63: ("weather-rainy", "weather-rainy", "Rain"),
+    65: ("weather-pouring", "weather-pouring", "Heavy rain"), 66: ("weather-rainy", "weather-rainy", "Icy rain"),
+    67: ("weather-pouring", "weather-pouring", "Icy rain"),
+    71: ("weather-snowy", "weather-snowy", "Light snow"), 73: ("weather-snowy", "weather-snowy", "Snow"),
+    75: ("weather-snowy-heavy", "weather-snowy-heavy", "Heavy snow"), 77: ("weather-snowy", "weather-snowy", "Snow"),
+    80: ("weather-rainy", "weather-rainy", "Showers"), 81: ("weather-pouring", "weather-pouring", "Showers"),
+    82: ("weather-pouring", "weather-pouring", "Downpour"),
+    85: ("weather-snowy-heavy", "weather-snowy-heavy", "Snow showers"),
+    86: ("weather-snowy-heavy", "weather-snowy-heavy", "Snow showers"),
+    95: ("weather-lightning-rainy", "weather-lightning-rainy", "Storms"),
+    96: ("weather-hail", "weather-hail", "Hail storm"), 99: ("weather-hail", "weather-hail", "Hail storm"),
+}
+WEATHER_EVERY = 600
+_weather = {}
+_wx_fail = {}
+_weather_lock = threading.Lock()
+
+
+def weather_key(live):
+    return (round(float(live["lat"]), 3), round(float(live["lon"]), 3), live.get("units", "f"))
+
+
+def fetch_weather(live) -> dict:
+    lat, lon, units = weather_key(live)
+    url = ("https://api.open-meteo.com/v1/forecast"
+           f"?latitude={lat}&longitude={lon}"
+           "&current=temperature_2m,weather_code,is_day"
+           "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+           + ("&temperature_unit=fahrenheit" if units == "f" else ""))
+    j = json.loads(http_get(url))
+    cur, day = j["current"], j["daily"]
+    return {"temp": round(cur["temperature_2m"]), "code": int(cur["weather_code"]),
+            "day": bool(cur.get("is_day", 1)), "hi": round(day["temperature_2m_max"][0]),
+            "lo": round(day["temperature_2m_min"][0]), "t": time.time()}
+
+
+def get_weather(live):
+    if not live or live.get("lat") is None:
+        return None
+    with _weather_lock:
+        return _weather.get(weather_key(live))
+
+
+def geocode(q):
+    j = json.loads(http_get("https://geocoding-api.open-meteo.com/v1/search"
+                            f"?name={quote(q)}&count=6&language=en&format=json"))
+    out = []
+    for r in j.get("results") or []:
+        parts = [r.get("name"), r.get("admin1"), r.get("country_code")]
+        out.append({"name": ", ".join(p for p in parts if p),
+                    "lat": r["latitude"], "lon": r["longitude"]})
+    return out
+
+
+def all_weather_lives(cfg):
+    lives = []
+    for p in cfg.get("pages", []):
+        for k in (p.get("keys") or {}).values():
+            lv = (k or {}).get("live")
+            if lv and lv.get("type") == "weather" and lv.get("lat") is not None:
+                lives.append(lv)
+    lv = (cfg.get("side") or {}).get("live")
+    if lv and lv.get("lat") is not None:
+        lives.append(lv)
+    return lives
+
+
+# -- system, front app, now playing
+_front_warned = [False]
+
+
+def front_app() -> str:
+    """Name of the app in front. On macOS also returns e.g. 'Music|com.apple.Music'."""
+    try:
+        if IS_MAC:
+            asn = subprocess.run(["/usr/bin/lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()
+            name = bid = ""
+            if asn:
+                out = subprocess.run(["/usr/bin/lsappinfo", "info", asn],
+                                     capture_output=True, text=True, timeout=2).stdout
+                m = re.search(r'^\s*"([^"]+)"\s+ASN', out, re.M) or re.search(r'"LSDisplayName"="([^"]*)"', out)
+                name = m.group(1) if m else ""
+                m = re.search(r'bundleID="([^"]+)"', out)
+                bid = m.group(1) if m else ""
+            if not name:  # fallback (may ask once for permission to use System Events)
+                name = subprocess.run(["osascript", "-e", 'tell application "System Events" to get name of '
+                                       'first application process whose frontmost is true'],
+                                      capture_output=True, text=True, timeout=3).stdout.strip()
+            if not name and not _front_warned[0]:
+                _front_warned[0] = True
+                print("Couldn't tell which app is in front (lsappinfo returned nothing).")
+            return f"{name}|{bid}" if bid else name
+        elif IS_WIN and psutil:
+            import ctypes
+            hwnd = ctypes.windll.user32.GetForegroundWindow()
+            pid = ctypes.c_ulong()
+            ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            return psutil.Process(pid.value).name().rsplit(".", 1)[0]
+    except Exception:
+        pass
+    return ""
+
+
+def _running(proc):
+    try:
+        return subprocess.run(["pgrep", "-x", proc], capture_output=True, timeout=2).returncode == 0
+    except Exception:
+        return False
+
+
+def _np_app(app):
+    # Only called when the app is running, so AppleScript never asks "Where is ...?"
+    script = (f'tell application "{app}"\n'
+              'if player state is playing or player state is paused then\n'
+              'return (player state as string) & "|" & (name of current track) & "|" & '
+              '(artist of current track) & "|" & (player position as string) & "|" & '
+              '((duration of current track) as string)\n'
+              'end if\nend tell\nreturn ""')
+    try:
+        out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=4).stdout.strip()
+    except Exception:
+        return None
+    parts = out.split("|")
+    if len(parts) < 5:
+        return None
+    num = lambda x: float(x.replace(",", ".")) if x else 0.0
+    try:
+        dur = num(parts[4])
+        if app == "Spotify":
+            dur /= 1000.0  # Spotify reports milliseconds
+        return {"state": parts[0], "title": parts[1], "artist": parts[2],
+                "pos": num(parts[3]), "dur": dur, "app": app, "t": time.time()}
+    except ValueError:
+        return None
+
+
+def now_playing():
+    """Spotify or Apple Music via AppleScript (macOS). Prefers whichever is playing."""
+    if not IS_MAC:
+        return None
+    found = [r for r in (_np_app(a) for a in ("Spotify", "Music") if _running(a)) if r]
+    found.sort(key=lambda r: r["state"] != "playing")
+    return found[0] if found else None
+
+
+
+def live_loop(state):
+    """Front app every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
+    last_front, t_sys, t_np, t_wx = None, 0, 0, 0
+    if psutil:
+        psutil.cpu_percent(None)
+    while True:
+        now = time.time()
+        changed = False
+        app = front_app()
+        if app and app != last_front:
+            last_front = app
+            state.on_front_app(app)
+        if psutil and now - t_sys >= 3:
+            t_sys = now
+            try:
+                cpu = psutil.cpu_percent(None)
+                mem = psutil.virtual_memory().percent
+                b = psutil.sensors_battery()
+                with LIVE_LOCK:
+                    LIVE["cpu"], LIVE["mem"] = cpu, mem
+                    LIVE["bat"] = b.percent if b else None
+                    LIVE["charging"] = bool(b and b.power_plugged)
+                changed = True
+            except Exception:
+                pass
+        if now - t_np >= 2:
+            t_np = now
+            np = now_playing()
+            with LIVE_LOCK:
+                old = LIVE["np"]
+                LIVE["np"] = np
+            if np or old:
+                changed = True
+        if now - t_wx >= 5:
+            t_wx = now
+            with state.lock:
+                lives = all_weather_lives(state.cfg)
+            for lv in lives:
+                key = weather_key(lv)
+                with _weather_lock:
+                    cur = _weather.get(key)
+                if cur and now - cur["t"] < WEATHER_EVERY:
+                    continue
+                if not cur and now - _wx_fail.get(key, 0) < 120:
+                    continue
+                try:
+                    data = fetch_weather(lv)
+                    with _weather_lock:
+                        _weather[key] = data
+                    changed = True
+                except Exception as e:
+                    print(f"Weather for {lv.get('name')}: {e}")
+                    with _weather_lock:
+                        if cur:  # keep showing old data, retry in ~2 minutes
+                            cur["t"] = now - WEATHER_EVERY + 120
+                    _wx_fail[key] = now
+        if changed:
+            with state.lock:
+                state.live_dirty = True
+                state.live_version += 1
+        time.sleep(1)

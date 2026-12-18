@@ -1,0 +1,71 @@
+"""What a key press does: open, keys, text, shell, page, editor."""
+import os
+import re
+import subprocess
+import webbrowser
+
+from .common import IS_MAC, IS_WIN, PORT
+
+_kb = None
+MEDIA = {"mute": "media_volume_mute", "volup": "media_volume_up", "voldown": "media_volume_down",
+         "play": "media_play_pause", "next": "media_next", "prev": "media_previous"}
+
+
+def _keyboard():
+    global _kb
+    if _kb is None:
+        from pynput.keyboard import Controller
+        _kb = Controller()
+    return _kb
+
+
+def _parse_combo(combo: str):
+    from pynput.keyboard import Key
+    names = {"cmd": Key.cmd, "command": Key.cmd, "win": Key.cmd, "meta": Key.cmd,
+             "ctrl": Key.ctrl, "control": Key.ctrl, "alt": Key.alt, "option": Key.alt,
+             "opt": Key.alt, "shift": Key.shift, "enter": Key.enter, "return": Key.enter,
+             "tab": Key.tab, "esc": Key.esc, "escape": Key.esc, "space": Key.space,
+             "backspace": Key.backspace, "delete": Key.delete, "up": Key.up, "down": Key.down,
+             "left": Key.left, "right": Key.right, "home": Key.home, "end": Key.end,
+             "pageup": Key.page_up, "pagedown": Key.page_down}
+    for k, v in MEDIA.items():
+        names[k] = getattr(Key, v)
+    for i in range(1, 21):
+        names[f"f{i}"] = getattr(Key, f"f{i}")
+    if IS_WIN:  # Mac-style presets work on Windows too: cmd -> ctrl
+        names["cmd"] = names["command"] = Key.ctrl
+    parts = [p for p in re.split(r"\+(?!$)", combo.lower()) if p]
+    return [names.get(p.strip(), p.strip()) for p in parts]
+
+
+def run_action(action: dict, state=None):
+    if not action:
+        return
+    kind = action.get("type")
+    try:
+        if kind == "open":
+            target = action.get("target", "")
+            if re.match(r"^[a-z][a-z0-9+.-]*://", target):
+                webbrowser.open(target)
+            elif IS_MAC:
+                subprocess.Popen(["open", target])
+            elif IS_WIN:
+                os.startfile(target)
+            else:
+                subprocess.Popen(["xdg-open", target])
+        elif kind == "shell":
+            subprocess.Popen(action.get("command", ""), shell=True)
+        elif kind == "keys":
+            kb, keys = _keyboard(), _parse_combo(action.get("combo", ""))
+            for k in keys:
+                kb.press(k)
+            for k in reversed(keys):
+                kb.release(k)
+        elif kind == "text":
+            _keyboard().type(action.get("text", ""))
+        elif kind == "page" and state:
+            state.go_page(action.get("page", 0), manual=True)
+        elif kind == "editor":
+            webbrowser.open(f"http://localhost:{PORT}")
+    except Exception as e:
+        print(f"  action failed: {e}")

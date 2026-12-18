@@ -19,17 +19,17 @@ sys.path.insert(0, os.path.dirname(HERE))
 os.environ.setdefault("AJAZZ_DATA", tempfile.mkdtemp(prefix="ajazz_render_"))
 
 from PIL import Image  # noqa: E402
-import ajazz_deck as A  # noqa: E402
+from ajazz_deck import apps, config, live, render  # noqa: E402
 
 KEY, GAP, PAD, SIDE_W = 104, 14, 26, 62
 
 
 def fake_live():
-    with A.LIVE_LOCK:
-        A.LIVE.update(cpu=23, mem=61, bat=84, charging=True,
+    with live.LIVE_LOCK:
+        live.LIVE.update(cpu=23, mem=61, bat=84, charging=True,
                       np={"state": "playing", "title": "Midnight City", "artist": "M83",
                           "pos": 95.0, "dur": 243.0, "app": "Music", "t": time.time()})
-    A._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
+    live._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
 
 
 def deck_image(cfg, page, theme):
@@ -40,9 +40,9 @@ def deck_image(cfg, page, theme):
     for pos in range(1, 16):
         r, c = divmod(pos - 1, 5)
         k = keys.get(str(pos))
-        tile = A.render_key(k, theme, pos) if k else Image.new("RGB", (200, 200), (5, 8, 15))
+        tile = render.render_key(k, theme, pos) if k else Image.new("RGB", (200, 200), (5, 8, 15))
         im.paste(tile.resize((KEY, KEY)), (PAD + c * (KEY + GAP), PAD + r * (KEY + GAP)))
-    side = A.render_side(cfg.get("side", {}), theme, cfg["pages"][page].get("name", ""))
+    side = render.render_side(cfg.get("side", {}), theme, cfg["pages"][page].get("name", ""))
     im.paste(side.resize((SIDE_W, 3 * KEY + 2 * GAP)), (PAD + 5 * (KEY + GAP) - GAP + 16, PAD))
     return im
 
@@ -52,16 +52,16 @@ def main():
     os.makedirs(out, exist_ok=True)
     if len(sys.argv) > 2:
         with open(sys.argv[2]) as f:
-            cfg = A.migrate(json.load(f))
+            cfg = config.migrate(json.load(f))
     else:
-        cfg = A.migrate(json.loads(json.dumps(A.DEFAULT_CONFIG)))
+        cfg = config.migrate(json.loads(json.dumps(config.DEFAULT_CONFIG)))
     cfg["side"].setdefault("live", {"type": "weather", "name": "Chicago, Illinois, US",
                                      "lat": 41.85, "lon": -87.65, "units": "f"})
-    A.mdi_names()
+    render.mdi_names()
     fake_live()
     for theme in ("future", "classic"):
         for i, p in enumerate(cfg["pages"]):
-            path = os.path.join(out, f"{theme}_{i}_{A.safe_name(p.get('name', 'page'))}.png")
+            path = os.path.join(out, f"{theme}_{i}_{apps.safe_name(p.get('name', 'page'))}.png")
             deck_image(cfg, i, theme).save(path)
             print(path)
 

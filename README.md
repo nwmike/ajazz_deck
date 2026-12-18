@@ -122,7 +122,9 @@ python3 -m pytest tests                 # config migration, page switching, rend
 python3 tests/render_pages.py out/      # renders every page in both themes to PNGs
 ```
 
-Both use the fake `hid` module in `tests/fakehid/`, so no hardware is needed. Everything
+Both use the fake `hid` module in `tests/fakehid/`, so no hardware is needed. The code is in
+`ajazz_deck/`, one module per concern (`device`, `render`, `live`, `server`, …);
+`ajazz_deck.py` only launches it. Everything
 known about the hardware is in **[docs/PROTOCOL.md](docs/PROTOCOL.md)**, and
 `tools/ajazz_probe.py` reproduces each measurement. Planned work is in
 [docs/ROADMAP.md](docs/ROADMAP.md).

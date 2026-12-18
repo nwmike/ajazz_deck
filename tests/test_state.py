@@ -1,16 +1,17 @@
 """Page navigation and automatic page switching (State)."""
 import pytest
+from ajazz_deck import config, live, state as state_mod
 
 
 @pytest.fixture
-def state(deck):
-    cfg = deck.migrate({"v": 5, "pages": [
+def state():
+    cfg = config.migrate({"v": 5, "pages": [
         {"name": "Home", "apps": [], "keys": {}},
         {"name": "Browsing", "apps": ["Safari", "Google Chrome"], "keys": {}},
         {"name": "Music", "apps": ["Spotify", "com.apple.Music"], "keys": {}},
         {"name": "Manual", "apps": [], "keys": {}},
     ]})
-    return deck.State(cfg)
+    return state_mod.State(cfg)
 
 
 @pytest.mark.parametrize("app, page", [
@@ -47,11 +48,11 @@ def test_auto_switch_off(state):
     assert state.page == 0
 
 
-def test_front_app_recorded_in_recent(deck, state):
+def test_front_app_recorded_in_recent(state):
     for app in ("A|a", "B|b", "A|a"):
         state.on_front_app(app)
-    assert deck.live_get("front") == "A"
-    assert deck.live_get("recent") == ["A", "B"]
+    assert live.live_get("front") == "A"
+    assert live.live_get("recent") == ["A", "B"]
 
 
 def test_go_page_next_prev_wrap_and_clamp(state):
