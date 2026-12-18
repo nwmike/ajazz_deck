@@ -51,6 +51,13 @@ except ImportError:
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 PORT = int(os.environ.get("AJAZZ_PORT", "8765"))
+# --verbose (or AJAZZ_VERBOSE=1) logs every front-app change and automatic page switch.
+VERBOSE = "--verbose" in sys.argv or os.environ.get("AJAZZ_VERBOSE", "") not in ("", "0")
+
+
+def debug(msg):
+    if VERBOSE:
+        print(msg)
 
 # ---------------------------------------------------------------- device facts
 VENDOR_ID, PRODUCT_ID = 0x0300, 0x3010
@@ -1146,7 +1153,7 @@ class State:
         if not app:
             return
         display = app.split("|")[0]
-        print(f"Front app: {app}")
+        debug(f"Front app: {app}")
         with LIVE_LOCK:
             LIVE["front"] = display
             rec = [x for x in LIVE["recent"] if x != display]
@@ -1157,10 +1164,10 @@ class State:
             target = self.page_for_app(app)
             cur_is_auto = bool(self.cfg["pages"][self.page].get("apps"))
         if target is not None:
-            print(f"  -> page {self.cfg['pages'][target].get('name')}")
+            debug(f"  -> page {self.cfg['pages'][target].get('name')}")
             self.go_page(target)
         elif cur_is_auto:
-            print("  -> home")
+            debug("  -> home")
             self.go_page(0)
 
     def keys(self, page=None):
@@ -1434,15 +1441,22 @@ def flash(deck, pos, k, theme):
     deck.flush()
 
 
+RECONNECT_EVERY = 3  # seconds between attempts to open the deck
+
+
 def device_loop(state):
+    last_wait = None
     while True:
         try:
             deck = Deck()
         except OSError as e:
             state.connected = False
-            print(f"Waiting for deck... ({e})")
-            time.sleep(3)
+            if str(e) != last_wait:   # log only when the reason changes
+                last_wait = str(e)
+                print(f"Waiting for deck... ({e})")
+            time.sleep(RECONNECT_EVERY)
             continue
+        last_wait = None
         print("Deck connected.")
         state.connected = True
         state.dirty = True

@@ -50,7 +50,7 @@ The code paths exist but have never run on Windows.
 - [x] Turn `tests/` into pytest (132 tests, ~1 s; turned up and fixed a driver crash on invalid key colors): migration (v1→v5 additive, Spotify→Apple Music swap
       only for preset key), `pos_to_hw` round trip, `page_for_app` name/bundle-id
       matching, render smoke tests for every live type × theme, release-redraw regression.
-- [ ] Quieter logs: the `Front app:` lines are useful for debugging but noisy. Put them
+- [x] Quieter logs (`--verbose`; "Waiting for deck" now logged once per reason, not every 3 s): the `Front app:` lines are useful for debugging but noisy. Put them
       behind a `--verbose` flag or env var.
 - [ ] `pyproject.toml` so `pipx install .` works.
 
