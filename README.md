@@ -19,12 +19,12 @@ don't need the vendor's closed-source app.
 - **Actions:** open an app, file or URL; send a keyboard shortcut or media key; type
   text; run a shell command; switch pages.
 - **Pages that follow the app in front.** Give a page a list of apps (names or bundle IDs)
-  and it appears when one of them is in front. Browsing, Music and Coding presets are
-  included; edit or delete them.
+  and it appears when one of them is in front. Browsing, Music, Coding and (on macOS)
+  Finder presets are included; edit or delete them.
 - **Live keys:** now playing (Apple Music, Spotify), weather (Open-Meteo, no API key),
-  CPU, memory, battery, clock.
-- **Side strip:** the current track while music plays, system status otherwise; or a
-  fixed clock, weather, text or image.
+  CPU, memory, battery, clock, and the folder open in Finder.
+- **Side strip:** the current folder while Finder is in front, the current track while
+  music plays, system status otherwise; or a fixed clock, weather, text or image.
 - **Two themes:** *Future* (dark HUD) and *Classic* (solid-color keys).
 - Starts at login on macOS (`install_mac.sh`). Reconnects by itself if the deck is unplugged.
 
@@ -84,7 +84,7 @@ in **System Settings → Privacy & Security**:
 |---|---|---|
 | **Allow accessories to connect** | The deck doesn't show up until this is allowed. | Approve the deck when prompted. |
 | **Accessibility** | Shortcut and "type text" keys. | The Python app that runs the driver. Under launchd that's `…/Python.framework/Versions/3.x/Resources/Python.app`: press **+**, then **Cmd+Shift+G** to paste the path. `install_mac.sh` prints the exact path. |
-| **Automation** | Now playing, and a fallback for detecting the app in front. | Python → Music, Spotify, System Events. |
+| **Automation** | Now playing, the Finder folder, and a fallback for detecting the app in front. | Python → Music, Spotify, Finder, System Events. |
 
 ## Settings
 

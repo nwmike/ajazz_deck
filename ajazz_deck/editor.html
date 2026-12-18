@@ -181,7 +181,7 @@ function pagePanel(ed){
 }
 
 /* ---------- key editor ---------- */
-const LIVE_KINDS=[['nowplaying','Now playing'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
+const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
 function renderEditor(){
   const ed=$('editor');
   if(sel=='side')return sideEditor(ed);
@@ -301,7 +301,7 @@ function actionFields(){
     F.innerHTML=field('Text to type','<textarea id="txt">'+esc(a.text)+'</textarea>');
     $('txt').oninput=e=>{set().action={type:'text',text:e.target.value};save()};
   }else if(a.type=='shell'){
-    F.innerHTML=field('Command','<textarea id="cmd" placeholder="e.g. say hello">'+esc(a.command)+'</textarea>');
+    F.innerHTML=field('Command','<textarea id="cmd" placeholder="e.g. say hello">'+esc(a.command)+'</textarea>')+(IS_WIN?'':'<p class="hint"><code>$AJAZZ_FINDER_DIR</code> is the folder open in Finder, when Finder is in front.</p>');
     $('cmd').oninput=e=>{set().action={type:'shell',command:e.target.value};save()};
   }else if(a.type=='page'){
     F.innerHTML=field('Page','<select id="pg">'+S.pages.map((p,i)=>`<option value="${i}" ${a.page==i?'selected':''}>${esc(p.name)}</option>`).join('')+`<option value="next" ${a.page=='next'?'selected':''}>Next page</option><option value="prev" ${a.page=='prev'?'selected':''}>Previous page</option></select>`);

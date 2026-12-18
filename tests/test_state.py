@@ -5,7 +5,7 @@ from ajazz_deck import config, live, state as state_mod
 
 @pytest.fixture
 def state():
-    cfg = config.migrate({"v": 5, "pages": [
+    cfg = config.migrate({"v": 6, "pages": [
         {"name": "Home", "apps": [], "keys": {}},
         {"name": "Browsing", "apps": ["Safari", "Google Chrome"], "keys": {}},
         {"name": "Music", "apps": ["Spotify", "com.apple.Music"], "keys": {}},

@@ -234,6 +234,27 @@ def render_live(k, theme, pos=None) -> Image.Image:
                font=font(24, future), fill=sub, anchor="mm")
         return img
 
+    if kind == "finder":
+        fi = live_get("finder")
+        if not fi:
+            draw_glyph(img, "folder-outline", (S / 2, 84, 70), mix(acc, (5, 8, 15), 0.4) if future else (203, 213, 225))
+            d.text((S / 2, 150), "FINDER" if future else "Finder", font=font(24, future), fill=sub, anchor="mm")
+            return img
+        draw_glyph(img, "folder-open", (S / 2, 50, 56), acc, glow)
+        f = font(_fit_text(d, max(fi["name"].split() or [" "], key=len), S - 30, 28, future), future)
+        lines = wrap(d, fi["name"], f, S - 30, 2)
+        y = 112 if len(lines) == 1 else 100
+        for i, line in enumerate(lines):
+            d.text((S / 2, y + i * 30), line, font=f, fill=txt, anchor="mm")
+        if fi["selected"]:
+            info = f"{fi['selected']} selected"
+        elif fi["items"] is not None:
+            info = f"{fi['items']} item" + ("" if fi["items"] == 1 else "s")
+        else:
+            info = ""
+        d.text((S / 2, 170), info.upper() if future else info, font=font(20, future), fill=sub, anchor="mm")
+        return img
+
     if kind == "nowplaying":
         np = live_get("np")
         if not np:
@@ -420,6 +441,10 @@ def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
     d.line([(10, y), (W - 10, y)], fill=(40, 48, 64), width=2)
     y += 14
 
+    fi = live_get("finder") if kind == "auto" else None
+    if fi:
+        return _side_finder(img, d, fi, y, W, H, acc, sub, future)
+
     np = live_get("np") if kind == "auto" else None
     if np and np.get("state") == "playing" or (np and kind == "auto" and page_name.lower() == "music"):
         g = (52, 211, 153)
@@ -475,4 +500,40 @@ def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
         city = live["name"].split(",")[0]
         d.text((W / 2, H - 14), city.upper() if future else city, font=font(_fit_text(d, city, W - 6, 13, future), future),
                fill=(100, 116, 139), anchor="mm")
+    return img
+
+
+def _side_finder(img, d, fi, y, W, H, acc, sub, future):
+    """Side strip while Finder is in front: the folder, where it is, and what's selected."""
+    b = (96, 165, 250)
+    d.text((W / 2, y + 4), "FOLDER", font=font(_fit_text(d, "FOLDER", W - 6, 12, True), True), fill=b, anchor="mm")
+    draw_glyph(img, "folder-open", (W / 2, y + 40, 40), b, b if future else None)
+    y += 72
+    longest = max(fi["name"].split() or [" "], key=len)
+    f = font(max(12, min(16, _fit_text(d, longest, W - 8, 16, future))), future)
+    for line in wrap(d, fi["name"], f, W - 8, 4):
+        d.text((W / 2, y), line, font=f, fill="white", anchor="mm")
+        y += 19
+    # The folders above this one, innermost first, so the useful part survives truncation.
+    home = os.path.expanduser("~")
+    parent = os.path.dirname(fi["path"].rstrip("/"))
+    if parent and parent != "/":
+        shown = "~" + parent[len(home):] if parent == home or parent.startswith(home + "/") else parent
+        crumbs = [c for c in shown.split("/") if c][::-1]
+        y += 6
+        fs = font(13, future)
+        for c in crumbs[:5]:
+            line = wrap(d, c, fs, W - 10, 1)
+            d.text((W / 2, y), line[0] if line else c, font=fs, fill=sub, anchor="mm")
+            y += 17
+    info = []
+    if fi["items"] is not None:
+        info.append(f"{fi['items']} item" + ("" if fi["items"] == 1 else "s"))
+    if fi["selected"]:
+        info.append(f"{fi['selected']} selected")
+    by = H - 18 - 18 * (len(info) - 1)
+    for t in info:
+        d.text((W / 2, by), t.upper() if future else t, font=font(_fit_text(d, t.upper(), W - 8, 13, future), future),
+               fill=acc if "selected" in t else sub, anchor="mm")
+        by += 18
     return img

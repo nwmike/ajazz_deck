@@ -6,7 +6,7 @@ import pytest
 from ajazz_deck import common, config, device, live, render
 
 THEMES = ["future", "classic"]
-LIVE_TYPES = ["nowplaying", "weather", "cpu", "mem", "bat", "clock"]
+LIVE_TYPES = ["nowplaying", "weather", "cpu", "mem", "bat", "clock", "finder"]
 SIDE_TYPES = ["auto", "clock", "weather", "text", "image", "none"]
 CITY = {"type": "weather", "name": "Chicago, Illinois, US", "lat": 41.85, "lon": -87.65, "units": "f"}
 
@@ -15,7 +15,9 @@ def fill_live(title="Midnight City", dur=243.0, state="playing"):
     with live.LIVE_LOCK:
         live.LIVE.update(cpu=23, mem=61, bat=12, charging=False,
                          np={"state": state, "title": title, "artist": "M83",
-                             "pos": 95.0, "dur": dur, "app": "Music", "t": time.time()})
+                             "pos": 95.0, "dur": dur, "app": "Music", "t": time.time()},
+                         finder={"path": "/Users/me/Projects/ajazz-deck/", "name": "ajazz-deck",
+                                 "items": 12, "selected": 0})
     with live._weather_lock:
         live._weather[live.weather_key(CITY)] = {"temp": 38, "code": 61, "day": False,
                                                   "hi": 44, "lo": 31, "t": time.time()}
@@ -132,3 +134,34 @@ def test_render_failure_shows_error_tile(monkeypatch, capsys):
     render.render_key({"label": "x"}, "future", 3)
     assert capsys.readouterr().out.count("Render error") == 1, "same error logged once"
     assert render.render_side({"height": "junk"}).size == (device.SIDE_W, 360)
+
+
+FINDER_CASES = {
+    "folder": {"path": "/Users/me/Projects/ajazz-deck/", "name": "ajazz-deck", "items": 12, "selected": 0},
+    "selection": {"path": "/Users/me/Desktop/", "name": "Desktop", "items": 1, "selected": 3},
+    "recents": {"path": "", "name": "Finder", "items": None, "selected": 0},
+    "root": {"path": "/", "name": "/", "items": 9, "selected": 0},
+    "long": {"path": "/Volumes/Backup Drive/" + "Very Long Folder Name With Spaces " * 3 + "/",
+             "name": "Very Long Folder Name With Spaces " * 3, "items": 0, "selected": 0},
+    "deep": {"path": "/Users/me/a/b/c/d/e/f/g/h/", "name": "h", "items": 2, "selected": 1},
+}
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("case", FINDER_CASES)
+def test_finder_key_and_side(theme, case):
+    with live.LIVE_LOCK:
+        live.LIVE["finder"] = FINDER_CASES[case]
+    assert drawn(render.render_key(live_key("finder"), theme))
+    side = render.render_side({"type": "auto", "height": 360}, theme, "Finder")
+    assert side.size == (device.SIDE_W, 360) and side.getpixel((5, 5)) != (60, 10, 10)
+
+
+def test_side_shows_finder_only_while_finder_data_present():
+    """Same page, same settings: the strip changes when Finder info appears."""
+    without = render.render_side({"type": "auto", "height": 360}, "future", "Finder")
+    with live.LIVE_LOCK:
+        live.LIVE["finder"] = FINDER_CASES["folder"]
+    withf = render.render_side({"type": "auto", "height": 360}, "future", "Finder")
+    from PIL import ImageChops
+    assert ImageChops.difference(without, withf).getbbox() is not None

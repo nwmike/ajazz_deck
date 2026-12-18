@@ -28,7 +28,9 @@ def fake_live():
     with live.LIVE_LOCK:
         live.LIVE.update(cpu=23, mem=61, bat=84, charging=True,
                       np={"state": "playing", "title": "Midnight City", "artist": "M83",
-                          "pos": 95.0, "dur": 243.0, "app": "Music", "t": time.time()})
+                          "pos": 95.0, "dur": 243.0, "app": "Music", "t": time.time()},
+                      finder={"path": os.path.expanduser("~/Projects/ajazz-deck/"), "name": "ajazz-deck",
+                              "items": 12, "selected": 2})
     live._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
 
 

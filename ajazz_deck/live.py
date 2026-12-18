@@ -1,6 +1,7 @@
 """Live data: front app, now playing, system stats, weather, and the live_loop thread."""
 import copy
 import json
+import os
 import re
 import subprocess
 import threading
@@ -11,7 +12,7 @@ from .common import psutil
 from .common import IS_MAC, IS_WIN, http_get
 
 LIVE = {"cpu": None, "mem": None, "bat": None, "charging": False,
-        "np": None, "front": "", "recent": []}
+        "np": None, "front": "", "recent": [], "finder": None}
 LIVE_LOCK = threading.Lock()
 
 
@@ -177,6 +178,54 @@ def now_playing():
 
 
 
+# -- Finder (macOS): the folder in the front window, while Finder is the front app.
+# Asking Finder (not os.listdir) means Python never needs Desktop/Documents access.
+_FINDER_SCRIPT = """tell application "Finder"
+set sel to 0
+try
+set sel to count of (get selection)
+end try
+if (count of Finder windows) is 0 then
+set t to desktop
+else
+set t to target of front Finder window
+end if
+set n to ""
+try
+set n to count of items of t
+end try
+try
+return (POSIX path of (t as alias)) & "|" & sel & "|" & n
+on error
+return "|" & sel & "|" & n
+end try
+end tell"""
+
+
+def is_finder(app: str) -> bool:
+    """app is front_app()'s 'Name|bundle.id' string."""
+    return "com.apple.finder" in app.lower().split("|") or app.split("|")[0] == "Finder"
+
+
+def finder_info():
+    """{'path', 'name', 'items', 'selected'} for Finder's front window, or None.
+    path is '' for windows that aren't a folder (Recents, AirDrop, search results)."""
+    if not IS_MAC:
+        return None
+    try:
+        out = subprocess.run(["osascript", "-e", _FINDER_SCRIPT], capture_output=True, text=True,
+                             timeout=3).stdout.strip()
+    except Exception:
+        return None
+    parts = out.rsplit("|", 2)   # the path itself may contain "|"
+    if len(parts) != 3:
+        return None
+    path, sel, n = parts
+    num = lambda x: int(x) if x.strip().isdigit() else None
+    name = os.path.basename(path.rstrip("/")) or ("/" if path else "Finder")
+    return {"path": path, "name": name, "items": num(n), "selected": num(sel) or 0}
+
+
 def live_loop(state):
     """Front app every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
     last_front, t_sys, t_np, t_wx = None, 0, 0, 0
@@ -189,6 +238,11 @@ def live_loop(state):
         if app and app != last_front:
             last_front = app
             state.on_front_app(app)
+        fi = finder_info() if last_front and is_finder(last_front) else None
+        with LIVE_LOCK:
+            if fi != LIVE["finder"]:
+                LIVE["finder"] = fi
+                changed = True
         if psutil and now - t_sys >= 3:
             t_sys = now
             try:

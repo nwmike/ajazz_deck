@@ -5,6 +5,7 @@ import subprocess
 import webbrowser
 
 from .common import IS_MAC, IS_WIN, PORT
+from .live import live_get
 
 _kb = None
 MEDIA = {"mute": "media_volume_mute", "volup": "media_volume_up", "voldown": "media_volume_down",
@@ -54,7 +55,9 @@ def run_action(action: dict, state=None):
             else:
                 subprocess.Popen(["xdg-open", target])
         elif kind == "shell":
-            subprocess.Popen(action.get("command", ""), shell=True)
+            # $AJAZZ_FINDER_DIR: the folder in Finder's front window (while Finder is in front).
+            env = dict(os.environ, AJAZZ_FINDER_DIR=(live_get("finder") or {}).get("path", ""))
+            subprocess.Popen(action.get("command", ""), shell=True, env=env)
         elif kind == "keys":
             kb, keys = _keyboard(), _parse_combo(action.get("combo", ""))
             for k in keys:

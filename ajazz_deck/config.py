@@ -82,8 +82,35 @@ PRESET_PAGES = [
          "15": HOME_KEY}},
 ]
 
+def _shell(command):
+    return {"type": "shell", "command": command}
+
+
+# Pages that only make sense on a Mac (added there only).
+MAC_PRESET_PAGES = [
+    {"name": "Finder",
+     "apps": ["Finder", "com.apple.finder"],
+     "keys": {
+         "1": {"live": {"type": "finder"}, "color": "#60a5fa", "action": _keys("cmd+shift+g")},
+         "2": _k("arrow-left", "Back", "#60a5fa", _keys("cmd+[")),
+         "3": _k("arrow-right", "Forward", "#60a5fa", _keys("cmd+]")),
+         "4": _k("folder-arrow-up-outline", "Up", "#60a5fa", _keys("cmd+up")),
+         "5": _k("folder-search-outline", "Go to", "#a78bfa", _keys("cmd+shift+g")),
+         "6": _k("console", "Terminal", "#34d399", _shell('open -a Terminal "${AJAZZ_FINDER_DIR:-$HOME}"')),
+         "7": _k("content-copy", "Copy path", "#a78bfa", _keys("cmd+alt+c")),
+         "8": _k("folder-plus-outline", "New folder", "#fbbf24", _keys("cmd+shift+n")),
+         "9": _k("eye-off-outline", "Hidden", "#94a3b8", _keys("cmd+shift+.")),
+         "10": _k("information-outline", "Info", "#94a3b8", _keys("cmd+i")),
+         "11": _k("download", "Downloads", "#38bdf8", _keys("cmd+alt+l")),
+         "12": _k("home-account", "Home", "#38bdf8", _keys("cmd+shift+h")),
+         "13": _k("apps", "Apps", "#38bdf8", _keys("cmd+shift+a")),
+         "14": _k("file-eye-outline", "Preview", "#f472b6", _keys("space")),
+         "15": HOME_KEY}},
+]
+
+
 def preset_pages():
-    pages = copy.deepcopy(PRESET_PAGES)
+    pages = copy.deepcopy(PRESET_PAGES + (MAC_PRESET_PAGES if IS_MAC else []))
     for p in pages:
         for pos, k in list(p["keys"].items()):
             if k == "PLAYER":
@@ -92,7 +119,7 @@ def preset_pages():
 
 
 DEFAULT_CONFIG = {
-    "v": 5,
+    "v": 6,
     "theme": "future",
     "auto_switch": True,
     "brightness": 70,
@@ -104,7 +131,7 @@ DEFAULT_CONFIG = {
 
 
 def migrate(old: dict) -> dict:
-    """Bring any older config up to v3 (adds presets once, never removes anything)."""
+    """Bring any older config up to date (adds presets once, never removes anything)."""
     cfg = copy.deepcopy(old)
     if "pages" not in cfg:
         cfg["pages"] = [{"name": "Main", "keys": cfg.pop("keys", {})}]
@@ -141,6 +168,14 @@ def migrate(old: dict) -> dict:
                     if extra not in p.setdefault("apps", []):
                         p["apps"].append(extra)
         cfg["v"] = 5
+    if cfg.get("v", 5) < 6:
+        # Finder page (macOS). Skipped if there's already a page with that name.
+        names = {p.get("name", "").lower() for p in cfg["pages"]}
+        if IS_MAC:
+            for preset in copy.deepcopy(MAC_PRESET_PAGES):
+                if preset["name"].lower() not in names:
+                    cfg["pages"].append(preset)
+        cfg["v"] = 6
     cfg.setdefault("theme", "future")
     cfg.setdefault("auto_switch", True)
     return cfg
