@@ -39,7 +39,7 @@ from urllib.parse import urlparse, parse_qs, unquote, quote
 
 try:
     import hid
-    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageFilter
 except ImportError:
     sys.exit("Missing dependencies: pip3 install hidapi pillow pynput psutil")
 try:
@@ -366,9 +366,13 @@ def wrap(d, text, fnt, max_w, max_lines):
 
 
 def hex_rgb(h, default=(34, 211, 238)):
+    """Any color Pillow understands ("#0af", "#00aaff", "00aaff", "red", "rgb(...)")
+    as an (r, g, b) tuple; `default` if it isn't a color."""
     try:
-        h = h.lstrip("#")
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+        h = h.strip()
+        if re.fullmatch(r"[0-9a-fA-F]{3}|[0-9a-fA-F]{6}", h):
+            h = "#" + h
+        return ImageColor.getrgb(h)[:3]
     except Exception:
         return default
 
@@ -740,8 +744,42 @@ def render_live(k, theme, pos=None) -> Image.Image:
     return img
 
 
+_render_errors = set()
+
+
+def _error_tile(size, what, err):
+    """Shown instead of a key/strip that failed to render, so one bad entry in
+    config.json can't take the whole deck down. Logs each distinct error once."""
+    msg = f"{what}: {type(err).__name__}: {err}"
+    if msg not in _render_errors:
+        _render_errors.add(msg)
+        print(f"Render error, {msg}")
+    img = Image.new("RGB", size, (60, 10, 10))
+    d = ImageDraw.Draw(img)
+    d.text((size[0] / 2, size[1] / 2), "!", font=font(min(size) // 3), fill=(248, 113, 113), anchor="mm")
+    return img
+
+
 def render_key(k: dict, theme="future", pos=None) -> Image.Image:
     """Render a key at 200x200 (sent to the deck at 100x100)."""
+    try:
+        return _render_key(k, theme, pos)
+    except Exception as e:
+        return _error_tile((200, 200), f"key {pos}", e)
+
+
+def render_side(side: dict, theme="future", page_name="") -> Image.Image:
+    try:
+        return _render_side(side, theme, page_name)
+    except Exception as e:
+        try:
+            h = int((side or {}).get("height", 360))
+        except (TypeError, ValueError):
+            h = 360
+        return _error_tile((SIDE_W, h), "side strip", e)
+
+
+def _render_key(k: dict, theme="future", pos=None) -> Image.Image:
     S = 200
     k = k or {}
     if k.get("live"):
@@ -788,9 +826,9 @@ def render_key(k: dict, theme="future", pos=None) -> Image.Image:
         return img
 
     # classic theme
-    img = Image.new("RGB", (S, S), k.get("color") or "#111827")
+    img = Image.new("RGB", (S, S), hex_rgb(k.get("color") or "#111827", (17, 24, 39)))
     d = ImageDraw.Draw(img)
-    gcol = k.get("glyph_color") or "white"
+    gcol = hex_rgb(k.get("glyph_color") or "#ffffff", (255, 255, 255))
     if icon is not None:
         area = 140 if show_label else 176
         icon.thumbnail((area, area), Image.LANCZOS)
@@ -825,7 +863,7 @@ def meter(d, x, y, w, label, val, color, future):
         d.rectangle([x0, y + 10, x0 + sw, y + 18], fill=c)
 
 
-def render_side(side: dict, theme="future", page_name="") -> Image.Image:
+def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
     W, H = SIDE_W, int(side.get("height", 360))
     future = theme == "future"
     bg = hex_rgb(side.get("color") or ("#05080f" if future else "#0f172a"))

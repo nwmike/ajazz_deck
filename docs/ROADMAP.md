@@ -47,7 +47,7 @@ The code paths exist but have never run on Windows.
 - [ ] Split `ajazz_deck.py` into a package (`ajazz_deck/{device,render,live,server,
       actions,config}.py` + `editor.html` as a real file) with a thin
       `ajazz_deck.py`/`python -m ajazz_deck` entry point. Keep single-command startup.
-- [ ] Turn `tests/` into pytest: migration (v1→v5 additive, Spotify→Apple Music swap
+- [x] Turn `tests/` into pytest (132 tests, ~1 s; turned up and fixed a driver crash on invalid key colors): migration (v1→v5 additive, Spotify→Apple Music swap
       only for preset key), `pos_to_hw` round trip, `page_for_app` name/bundle-id
       matching, render smoke tests for every live type × theme, release-redraw regression.
 - [ ] Quieter logs: the `Front app:` lines are useful for debugging but noisy. Put them

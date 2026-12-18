@@ -18,10 +18,9 @@ jobs:
         with:
           python-version: "3.12"
       # No hidapi: the tests use the fake hid module in tests/fakehid.
-      - run: pip install pillow psutil
-      - name: Page-switch regression test
-        working-directory: tests
-        run: python test_page_switch.py
+      - run: pip install pillow psutil pytest
+      - name: Tests
+        run: python -m pytest tests -q
       - name: Render every page
         working-directory: tests
         run: python render_pages.py out

@@ -116,9 +116,9 @@ keys can run shell commands.
 ## Development
 
 ```bash
-cd tests
-python3 test_page_switch.py       # simulated key presses against a fake HID device
-python3 render_pages.py out/      # renders every page in both themes to PNGs
+pip3 install pytest
+python3 -m pytest tests                 # config migration, page switching, rendering, key presses
+python3 tests/render_pages.py out/      # renders every page in both themes to PNGs
 ```
 
 Both use the fake `hid` module in `tests/fakehid/`, so no hardware is needed. Everything
