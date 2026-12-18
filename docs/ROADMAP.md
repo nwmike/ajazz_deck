@@ -39,7 +39,7 @@ The code paths exist but have never run on Windows.
 - [x] Issue templates (`bug_report.yml`, `new_device.yml`) asking for: OS, `python3 tools/ajazz_probe.py list` output,
       device label photo. Other Ajazz/Mirabox variants will show up; the probe tool is
       how they'll report.
-- [x] GitHub Actions (`.github/workflows/tests.yml`; not yet seen running) running `tests/` on macOS/Windows/Linux runners with
+- [x] GitHub Actions (`.github/workflows/tests.yml`, passing on all three OSes; actions at v7/Node 24) running `tests/` on macOS/Windows/Linux runners with
       the fake hid (no hardware needed).
 
 ## 3. Code health (do before or alongside the release)
