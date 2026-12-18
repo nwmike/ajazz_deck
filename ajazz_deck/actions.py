@@ -59,8 +59,11 @@ def run_action(action: dict, state=None):
             else:
                 subprocess.Popen(["xdg-open", target])
         elif kind == "shell":
-            # $AJAZZ_FINDER_DIR: the folder in Finder's front window (while Finder is in front).
-            env = dict(os.environ, AJAZZ_FINDER_DIR=(live_get("finder") or {}).get("path", ""))
+            # While that app is in front: $AJAZZ_FINDER_DIR (Finder's folder),
+            # $AJAZZ_BROWSER_URL / $AJAZZ_BROWSER_TITLE (the browser's front tab). Else empty.
+            br = live_get("browser") or {}
+            env = dict(os.environ, AJAZZ_FINDER_DIR=(live_get("finder") or {}).get("path", ""),
+                       AJAZZ_BROWSER_URL=br.get("url", ""), AJAZZ_BROWSER_TITLE=br.get("title", ""))
             subprocess.Popen(action.get("command", ""), shell=True, env=env)
         elif kind == "keys":
             kb, keys = _keyboard(), _parse_combo(action.get("combo", ""))

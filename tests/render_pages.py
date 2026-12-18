@@ -34,6 +34,9 @@ def fake_live():
 
 # App-specific live data exists only while that app is in front, so fake it per page.
 APP_LIVE = {
+    "browsing": {"browser": {"browser": "Safari", "url": "https://github.com/nwmike/ajazz_deck/pulls",
+                             "title": "Pull requests · nwmike/ajazz_deck", "site": "github.com",
+                             "private": False}},
     "finder": {"finder": {"path": os.path.expanduser("~/Projects/ajazz-deck/"), "name": "ajazz-deck",
                           "items": 12, "selected": 2}},
     "xcode": {"xcode": {"project": "Dronewars", "path": "/x/Dronewars.xcodeproj", "scheme": "Dronewars",
@@ -45,7 +48,7 @@ APP_LIVE = {
 
 def set_app_live(page_name):
     with live.LIVE_LOCK:
-        live.LIVE.update(finder=None, xcode=None)
+        live.LIVE.update({k: None for k in ('finder', 'xcode', 'browser')})
         live.LIVE.update(APP_LIVE.get(page_name.lower(), {}))
     live._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
 

@@ -60,7 +60,7 @@ The code paths exist but have never run on Windows.
       status, browser current tab title, Finder current folder, Zoom/Meet/Teams
       meeting controls with mic/camera state, Photoshop/Final Cut tool palettes.
       Pattern: a live key type + a fetcher in `live_loop` + preset page with `apps`.
-      Order agreed with the owner: **Finder (done, v6)** → **Xcode (done, v7)** → browser → games later.
+      Order agreed with the owner: **Finder (done, v6)** → **Xcode (done, v7)** → **browser (done, v8)** → games later.
 - [ ] Optional: show the Music page while music plays even if the app isn't in front
       (offered; owner said the side strip already covers it, so low priority).
 - [ ] Full-deck artwork spanning keys (skeuomorphic consoles etc.): needs the window-gap

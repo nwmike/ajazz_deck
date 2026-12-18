@@ -129,6 +129,10 @@ MAC_PRESET_PAGES = [
          "14": _k("eye-outline", "Canvas", "#f472b6", _keys("cmd+alt+enter")),
          "15": HOME_KEY}},
 ]
+# Browsing page key 12 before v8, and the live tab key that replaces it on macOS.
+BROWSING_KEY12_V7 = _k("magnify-close", "100%", "#94a3b8", _keys("cmd+0"))
+TAB_KEY = {"live": {"type": "browser"}, "color": "#38bdf8",
+           "action": {"type": "shell", "command": 'printf %s "$AJAZZ_BROWSER_URL" | pbcopy'}}
 # The Coding page's app list as v6 and earlier created it (it included Xcode).
 CODING_APPS_V6 = ["Code", "Visual Studio Code", "Cursor", "Xcode", "Terminal", "iTerm2", "Ghostty",
                   "WindowsTerminal", "PyCharm", "IntelliJ IDEA"]
@@ -140,6 +144,8 @@ def mac_preset(name):
 
 def preset_pages():
     pages = copy.deepcopy(PRESET_PAGES + (MAC_PRESET_PAGES if IS_MAC else []))
+    if IS_MAC:  # the tab title can only be read on macOS
+        next(p for p in pages if p["name"] == "Browsing")["keys"]["12"] = copy.deepcopy(TAB_KEY)
     for p in pages:
         for pos, k in list(p["keys"].items()):
             if k == "PLAYER":
@@ -148,7 +154,7 @@ def preset_pages():
 
 
 DEFAULT_CONFIG = {
-    "v": 7,
+    "v": 8,
     "theme": "future",
     "auto_switch": True,
     "brightness": 70,
@@ -214,6 +220,14 @@ def migrate(old: dict) -> dict:
                     if p.get("name") == "Coding" and p.get("apps") == CODING_APPS_V6:
                         p["apps"] = [a for a in p["apps"] if a != "Xcode"]
         cfg["v"] = 7
+    if cfg.get("v", 7) < 8:
+        # Live tab key on the Browsing page (macOS), in place of "100%", only if that key
+        # is still exactly the preset one.
+        if IS_MAC:
+            for p in cfg["pages"]:
+                if p.get("name") == "Browsing" and (p.get("keys") or {}).get("12") == BROWSING_KEY12_V7:
+                    p["keys"]["12"] = copy.deepcopy(TAB_KEY)
+        cfg["v"] = 8
     cfg.setdefault("theme", "future")
     cfg.setdefault("auto_switch", True)
     return cfg

@@ -8,14 +8,14 @@ import re
 import subprocess
 import threading
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from .common import psutil
 from .common import IS_MAC, IS_WIN, http_get
 
 LIVE = {"cpu": None, "mem": None, "bat": None, "charging": False,
         "np": None, "front": "", "recent": [], "finder": None, "xcode": None,
-        "xcode_pending": None}
+        "xcode_pending": None, "browser": None}
 LIVE_LOCK = threading.Lock()
 
 
@@ -344,6 +344,63 @@ def xcode_info():
             "running": running, "action": action, "last": xcode_last_result(path)}
 
 
+# -- Browsers (macOS): the front tab's title and site, while a browser is the front app.
+# Chromium browsers share Chrome's AppleScript dictionary. Firefox has none: name only.
+_SAFARI_SCRIPT = """tell application "Safari"
+if (count of windows) is 0 then return "nowindow"
+set t to current tab of front window
+return "normal" & linefeed & (URL of t) & linefeed & (name of t)
+end tell"""
+_CHROMIUM_SCRIPT = """tell application "{app}"
+if (count of windows) is 0 then return "nowindow"
+set w to front window
+set m to "normal"
+try
+set m to mode of w
+end try
+set t to active tab of w
+return m & linefeed & (URL of t) & linefeed & (title of t)
+end tell"""
+CHROMIUM = ("Google Chrome", "Arc", "Brave Browser", "Microsoft Edge", "Chromium", "Vivaldi")
+BROWSERS = ("Safari", "Firefox") + CHROMIUM
+
+
+def browser_of(app: str):
+    """Browser name if front_app()'s 'Name|bundle.id' is a browser we know, else None."""
+    name = app.split("|")[0]
+    return name if name in BROWSERS else None
+
+
+def site_of(url: str) -> str:
+    host = urlparse(url).hostname or ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def browser_info(name):
+    """{'browser', 'url', 'title', 'site', 'private'} for the front tab, or None if the browser
+    can't be asked. url/title are '' with no window, for Firefox, and for private windows."""
+    if not IS_MAC or name not in BROWSERS:
+        return None
+    blank = {"browser": name, "url": "", "title": "", "site": "", "private": False}
+    if name == "Firefox":
+        return blank
+    script = _SAFARI_SCRIPT if name == "Safari" else _CHROMIUM_SCRIPT.replace("{app}", name)
+    try:
+        out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True,
+                             timeout=3).stdout.rstrip("\n")
+    except Exception:
+        return None
+    if out == "nowindow":
+        return blank
+    parts = out.split("\n", 2)
+    if len(parts) != 3:
+        return None
+    mode, url, title = parts
+    if mode == "incognito":
+        return dict(blank, private=True)
+    return dict(blank, url=url, title=title.strip(), site=site_of(url))
+
+
 def live_loop(state):
     """Front app every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
     last_front, t_sys, t_np, t_wx = None, 0, 0, 0
@@ -358,12 +415,16 @@ def live_loop(state):
             state.on_front_app(app)
         fi = finder_info() if last_front and is_finder(last_front) else None
         xc = xcode_info() if last_front and is_xcode(last_front) else None
+        br = browser_info(browser_of(last_front)) if last_front and browser_of(last_front) else None
         with LIVE_LOCK:
             if fi != LIVE["finder"]:
                 LIVE["finder"] = fi
                 changed = True
             if xc != LIVE["xcode"]:
                 LIVE["xcode"] = xc
+                changed = True
+            if br != LIVE["browser"]:
+                LIVE["browser"] = br
                 changed = True
         if psutil and now - t_sys >= 3:
             t_sys = now

@@ -56,8 +56,16 @@ def wrap(d, text, fnt, max_w, max_lines):
             if cur:
                 lines.append(cur)
             cur = w
+            # A word wider than a line continues on the next one, broken after / _ - . if possible.
             while d.textlength(cur, font=fnt) > max_w and len(cur) > 1:
-                cur = cur[:-1]
+                n = len(cur) - 1
+                while n > 1 and d.textlength(cur[:n], font=fnt) > max_w:
+                    n -= 1
+                cut = max(cur.rfind(c, 0, n) + 1 for c in "/_-.·")
+                if cut < n // 2:
+                    cut = n
+                lines.append(cur[:cut])
+                cur = cur[cut:]
     if cur:
         lines.append(cur)
     if len(lines) > max_lines:
@@ -232,6 +240,22 @@ def render_live(k, theme, pos=None) -> Image.Image:
         d.text((S / 2, 92), time.strftime("%H:%M", now), font=font(64 if future else 54, future), fill=txt, anchor="mm")
         d.text((S / 2, 148), time.strftime("%a %d %b", now).upper() if future else time.strftime("%a %d %b", now),
                font=font(24, future), fill=sub, anchor="mm")
+        return img
+
+    if kind == "browser":
+        br = live_get("browser")
+        glyph, site, title = browser_view(br)
+        draw_glyph(img, glyph, (S / 2, 42, 46), acc, glow)
+        if site:
+            fs = font(_fit_text(d, site, S - 24, 22, future), future)
+            d.text((S / 2, 84), site.upper() if future else site, font=fs, fill=acc if future else (226, 232, 240),
+                   anchor="mm")
+        if title:
+            f = font(20, future)
+            lines = wrap(d, title, f, S - 24, 3)
+            y = 116 if len(lines) > 1 else 128
+            for i, line in enumerate(lines):
+                d.text((S / 2, y + i * 24), line, font=f, fill=txt, anchor="mm")
         return img
 
     if kind == "xcode":
@@ -463,6 +487,9 @@ def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
     xc = live_get("xcode") if kind == "auto" else None
     if xc:
         return _side_xcode(img, d, xc, y, W, H, sub, future)
+    br = live_get("browser") if kind == "auto" else None
+    if br:
+        return _side_browser(img, d, br, y, W, H, acc, sub, future)
 
     np = live_get("np") if kind == "auto" else None
     if np and np.get("state") == "playing" or (np and kind == "auto" and page_name.lower() == "music"):
@@ -646,4 +673,60 @@ def _side_xcode(img, d, xc, y, W, H, sub, future):
         tt = t.upper() if future else t
         d.text((W / 2, by), tt, font=font(_fit_text(d, tt, W - 8, 13, future), future), fill=c, anchor="mm")
         by += 18
+    return img
+
+
+# Site -> icon, matched on whole hostname labels (the editor has a similar list for "open" keys).
+SITE_GLYPHS = [("github", "github"), ("youtube", "youtube"), ("mail.google", "gmail"), ("gmail", "gmail"),
+               ("calendar.google", "calendar"), ("docs.google", "file-document-outline"),
+               ("spotify", "spotify"), ("reddit", "reddit"), ("netflix", "netflix"), ("twitch", "twitch"),
+               ("slack", "slack"), ("discord", "message-text-outline"), ("amazon", "shopping"),
+               ("maps", "map-marker"), ("wikipedia", "wikipedia"), ("stackoverflow", "stack-overflow"),
+               ("apple.com", "apple"), ("linkedin", "linkedin"), ("twitter.com", "twitter"), ("x.com", "twitter"),
+               ("claude", "robot-happy-outline"), ("chatgpt", "robot-happy-outline"), ("google", "google")]
+BROWSER_GLYPHS = {"Safari": "apple-safari", "Google Chrome": "google-chrome", "Firefox": "firefox"}
+
+
+def short_site(host):
+    """'app.example.tech' -> 'example.tech'; keeps 'bbc.co.uk' whole."""
+    parts = host.split(".")
+    if len(parts) <= 2:
+        return host
+    keep = 3 if len(parts[-2]) <= 3 and len(parts[-1]) == 2 else 2   # co.uk, com.au ...
+    return ".".join(parts[-keep:])
+
+
+def browser_view(br):
+    """(glyph, site, title) to show for the front browser tab."""
+    if not br:
+        return "web", "", ""
+    if br.get("private"):
+        return "incognito", "Private", ""
+    url = br.get("url") or ""
+    if not url:
+        return BROWSER_GLYPHS.get(br.get("browser"), "web"), br.get("browser", ""), ""
+    host = "." + (br.get("site") or "").lower() + "."
+    glyph = next((g for key, g in SITE_GLYPHS if f".{key}." in host), "web")   # whole labels: x.com != dropbox.com
+    return glyph, short_site(br.get("site") or ""), br.get("title") or ""
+
+
+def _side_browser(img, d, br, y, W, H, acc, sub, future):
+    """Side strip while a browser is in front: the tab's site and as much title as fits."""
+    glyph, site, title = browser_view(br)
+    d.text((W / 2, y + 4), "TAB", font=font(_fit_text(d, "TAB", W - 6, 12, True), True), fill=acc, anchor="mm")
+    draw_glyph(img, glyph, (W / 2, y + 40, 40), acc, acc if future else None)
+    y += 72
+    if site:
+        fs = font(_fit_text(d, site, W - 8, 14, future), future)
+        d.text((W / 2, y), site.upper() if future else site, font=fs, fill=acc, anchor="mm")
+        y += 24
+    if title:
+        f = font(14, future)
+        for line in wrap(d, title, f, W - 8, max(1, (H - 40 - y) // 18)):
+            d.text((W / 2, y), line, font=f, fill="white", anchor="mm")
+            y += 18
+    name = br.get("browser", "")
+    if name:
+        d.text((W / 2, H - 14), name.upper() if future else name,
+               font=font(_fit_text(d, name, W - 8, 12, future), future), fill=(100, 116, 139), anchor="mm")
     return img

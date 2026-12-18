@@ -181,7 +181,7 @@ function pagePanel(ed){
 }
 
 /* ---------- key editor ---------- */
-const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['xcode','Xcode build status'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
+const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['xcode','Xcode build status'],['browser','Browser tab'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
 function renderEditor(){
   const ed=$('editor');
   if(sel=='side')return sideEditor(ed);
@@ -301,7 +301,7 @@ function actionFields(){
     F.innerHTML=field('Text to type','<textarea id="txt">'+esc(a.text)+'</textarea>');
     $('txt').oninput=e=>{set().action={type:'text',text:e.target.value};save()};
   }else if(a.type=='shell'){
-    F.innerHTML=field('Command','<textarea id="cmd" placeholder="e.g. say hello">'+esc(a.command)+'</textarea>')+(IS_WIN?'':'<p class="hint"><code>$AJAZZ_FINDER_DIR</code> is the folder open in Finder, when Finder is in front.</p>');
+    F.innerHTML=field('Command','<textarea id="cmd" placeholder="e.g. say hello">'+esc(a.command)+'</textarea>')+(IS_WIN?'':'<p class="hint"><code>$AJAZZ_FINDER_DIR</code> is the folder open in Finder, when Finder is in front. <code>$AJAZZ_BROWSER_URL</code> and <code>$AJAZZ_BROWSER_TITLE</code> are the browser's front tab, when a browser is in front.</p>');
     $('cmd').oninput=e=>{set().action={type:'shell',command:e.target.value};save()};
   }else if(a.type=='page'){
     F.innerHTML=field('Page','<select id="pg">'+S.pages.map((p,i)=>`<option value="${i}" ${a.page==i?'selected':''}>${esc(p.name)}</option>`).join('')+`<option value="next" ${a.page=='next'?'selected':''}>Next page</option><option value="prev" ${a.page=='prev'?'selected':''}>Previous page</option></select>`);
@@ -319,7 +319,7 @@ async function fetchAppIcon(path,quiet){
 const AUTO={'cmd+c':'content-copy','ctrl+c':'content-copy','cmd+v':'content-paste','ctrl+v':'content-paste','cmd+x':'content-cut','cmd+z':'undo','cmd+s':'content-save',
   'cmd+shift+4':'camera','cmd+shift+3':'monitor-screenshot','cmd+shift+5':'record-rec','ctrl+cmd+q':'lock','win+l':'lock',
   volup:'volume-plus',voldown:'volume-minus',mute:'volume-off',play:'play-pause',next:'skip-next',prev:'skip-previous'};
-const SITES=[['github','github'],['youtube','youtube'],['mail.google','gmail'],['gmail','gmail'],['calendar','calendar'],['spotify','spotify'],['reddit','reddit'],['netflix','netflix'],['twitch','twitch'],['slack','slack'],['discord','discord'],['amazon','shopping'],['maps','map-marker'],['claude','robot-happy-outline']];
+const SITES=[['github','github'],['youtube','youtube'],['mail.google','gmail'],['gmail','gmail'],['calendar','calendar'],['spotify','spotify'],['reddit','reddit'],['netflix','netflix'],['twitch','twitch'],['slack','slack'],['discord','message-text-outline'],['amazon','shopping'],['maps','map-marker'],['claude','robot-happy-outline']];
 async function autoIcons(){
   const K=keys();let n=0;toast('Adding icons…');
   for(const pos of Object.keys(K)){const k=K[pos],a=k.action||{};if(k.icon||k.glyph||k.live)continue;

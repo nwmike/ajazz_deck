@@ -36,7 +36,7 @@ def page_names(cfg):
 def test_v1_flat_keys_become_first_page(with_spotify, mac):
     old = {"brightness": 40, "keys": {"3": MY_KEY}}
     cfg = config.migrate(old)
-    assert cfg["v"] == 7
+    assert cfg["v"] == 8
     assert cfg["pages"][0]["name"] == "Main"
     assert cfg["pages"][0]["keys"]["3"] == MY_KEY
     assert cfg["brightness"] == 40
@@ -61,7 +61,7 @@ def test_migrate_is_idempotent(with_spotify, mac):
 
 
 def test_current_config_is_left_alone(with_spotify, mac):
-    cfg = {"v": 7, "theme": "classic", "auto_switch": False, "brightness": 10,
+    cfg = {"v": 8, "theme": "classic", "auto_switch": False, "brightness": 10,
            "side": {"type": "text", "height": 360, "text": "hi"},
            "pages": [{"name": "Only", "apps": [], "keys": {"1": MY_KEY}}]}
     assert config.migrate(cfg) == cfg
@@ -97,7 +97,7 @@ def test_default_config_is_current():
 
 def test_v5_gets_finder_page_on_mac_only(with_spotify, mac):
     cfg = config.migrate({"v": 5, "pages": [{"name": "Home", "keys": {"1": MY_KEY}}]})
-    assert cfg["v"] == 7
+    assert cfg["v"] == 8
     assert page_names(cfg) == ["Home"] + finder(mac)
     assert cfg["pages"][0]["keys"] == {"1": MY_KEY}
     if mac:
@@ -118,7 +118,7 @@ def coding_v6():
 
 def test_v6_adds_xcode_page_and_moves_xcode_off_untouched_coding(with_spotify, mac):
     cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, coding_v6()]})
-    assert cfg["v"] == 7
+    assert cfg["v"] == 8
     assert page_names(cfg) == ["Home", "Coding"] + (["Xcode"] if mac else [])
     coding = cfg["pages"][1]
     assert coding["keys"] == {"1": MY_KEY}
@@ -150,3 +150,26 @@ def test_xcode_in_front_picks_xcode_page_after_upgrade(with_spotify, monkeypatch
     st = state_mod.State(cfg)
     assert page_names(cfg)[st.page_for_app("Xcode|com.apple.dt.Xcode")] == "Xcode"
     assert page_names(cfg)[st.page_for_app("Terminal|com.apple.Terminal")] == "Coding"
+
+
+def browsing_v7(key12):
+    return {"name": "Browsing", "apps": ["Safari"], "keys": {"1": MY_KEY, "12": key12}}
+
+
+def test_v7_swaps_untouched_100_percent_key_on_mac(with_spotify, mac):
+    cfg = config.migrate({"v": 7, "pages": [browsing_v7(copy.deepcopy(config.BROWSING_KEY12_V7))]})
+    keys = cfg["pages"][0]["keys"]
+    assert cfg["v"] == 8 and keys["1"] == MY_KEY
+    assert keys["12"] == (config.TAB_KEY if mac else config.BROWSING_KEY12_V7)
+
+
+def test_v7_edited_key_12_left_alone(with_spotify, mac):
+    edited = dict(config.BROWSING_KEY12_V7, color="#ff0000")
+    cfg = config.migrate({"v": 7, "pages": [browsing_v7(edited)]})
+    assert cfg["pages"][0]["keys"]["12"] == edited
+
+
+def test_new_config_browsing_key_12(with_spotify, mac):
+    cfg = config.migrate({"v": 1, "pages": [{"name": "Home"}]})
+    browsing = next(p for p in cfg["pages"] if p["name"] == "Browsing")
+    assert browsing["keys"]["12"] == (config.TAB_KEY if mac else config.BROWSING_KEY12_V7)
