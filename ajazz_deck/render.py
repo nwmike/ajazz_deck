@@ -234,6 +234,22 @@ def render_live(k, theme, pos=None) -> Image.Image:
                font=font(24, future), fill=sub, anchor="mm")
         return img
 
+    if kind == "xcode":
+        v = xcode_view(live_get("xcode"))
+        col = v["color"]
+        if not future:  # classic: the key itself turns green/amber/red
+            d.rectangle([0, 0, S, S], fill=mix(col, (0, 0, 0), 0.45) if v["state"] != "idle" else bg)
+            col = (255, 255, 255)
+        draw_glyph(img, v["glyph"], (S / 2, 54, 60), col, col if future else None)
+        f = font(_fit_text(d, v["headline"], S - 24, 30, future), future)
+        d.text((S / 2, 114), v["headline"].upper() if future else v["headline"], font=f, fill=txt, anchor="mm")
+        detail = v["detail"]
+        if detail:
+            fd = font(_fit_text(d, detail, S - 24, 20, future), future)
+            d.text((S / 2, 160), detail.upper() if future else detail, font=fd,
+                   fill=sub if future else (226, 232, 240), anchor="mm")
+        return img
+
     if kind == "finder":
         fi = live_get("finder")
         if not fi:
@@ -444,6 +460,9 @@ def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
     fi = live_get("finder") if kind == "auto" else None
     if fi:
         return _side_finder(img, d, fi, y, W, H, acc, sub, future)
+    xc = live_get("xcode") if kind == "auto" else None
+    if xc:
+        return _side_xcode(img, d, xc, y, W, H, sub, future)
 
     np = live_get("np") if kind == "auto" else None
     if np and np.get("state") == "playing" or (np and kind == "auto" and page_name.lower() == "music"):
@@ -535,5 +554,96 @@ def _side_finder(img, d, fi, y, W, H, acc, sub, future):
     for t in info:
         d.text((W / 2, by), t.upper() if future else t, font=font(_fit_text(d, t.upper(), W - 8, 13, future), future),
                fill=acc if "selected" in t else sub, anchor="mm")
+        by += 18
+    return img
+
+
+XC_GREEN, XC_AMBER, XC_RED, XC_BLUE, XC_GREY = (52, 211, 153), (251, 191, 36), (248, 113, 113), (56, 189, 248), (148, 163, 184)
+
+
+def ago(t):
+    """'now', '5 min', '2 h', '3 d' since epoch time t."""
+    s = max(0, time.time() - t)
+    if s < 60:
+        return "now"
+    if s < 3600:
+        return f"{int(s // 60)} min"
+    if s < 86400:
+        return f"{int(s // 3600)} h"
+    return f"{int(s // 86400)} d"
+
+
+def _n(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def xcode_view(xc):
+    """How to show Xcode's state: glyph, color, a headline, a detail line, and a state name
+    (idle / running / ok / warnings / failed / stopped)."""
+    if not xc:
+        return {"state": "idle", "glyph": "hammer-wrench", "color": XC_GREY, "headline": "Xcode", "detail": ""}
+    if not xc.get("project"):
+        return {"state": "idle", "glyph": "folder-alert-outline", "color": XC_GREY,
+                "headline": "No project", "detail": ""}
+    if xc.get("running"):
+        word = {"build": "Building", "run": "Running", "test": "Testing", "clean": "Cleaning"}.get(xc.get("action"), "Working")
+        return {"state": "running", "glyph": "progress-wrench", "color": XC_BLUE,
+                "headline": word, "detail": xc.get("scheme") or xc["project"]}
+    last = xc.get("last")
+    if not last:
+        return {"state": "idle", "glyph": "hammer-wrench", "color": XC_GREY,
+                "headline": "No builds", "detail": xc["project"]}
+    verb = (last["title"].split() or ["Build"])[0]       # Build / Test / Analyze / Clean
+    when = ago(last["finished"])
+    when = "just now" if when == "now" else f"{when} ago"
+    if last["errors"] or last["status"] == "E":
+        return {"state": "failed", "glyph": "close-circle", "color": XC_RED,
+                "headline": _n(last["errors"], "error") if last["errors"] else f"{verb} failed", "detail": when}
+    if last["test_failures"]:
+        return {"state": "failed", "glyph": "close-circle", "color": XC_RED,
+                "headline": f"{last['test_failures']} failed", "detail": when}
+    if last["status"] == "W" or last["warnings"]:
+        return {"state": "warnings", "glyph": "alert", "color": XC_AMBER,
+                "headline": _n(last["warnings"], "warning"), "detail": when}
+    if last["status"] == "S":
+        return {"state": "ok", "glyph": "check-circle", "color": XC_GREEN, "headline": f"{verb} OK", "detail": when}
+    return {"state": "stopped", "glyph": "cancel", "color": XC_GREY, "headline": f"{verb} stopped", "detail": when}
+
+
+def _side_xcode(img, d, xc, y, W, H, sub, future):
+    """Side strip while Xcode is in front: project, scheme, last result, counts, age."""
+    v = xcode_view(xc)
+    col = v["color"]
+    d.text((W / 2, y + 4), "BUILD", font=font(_fit_text(d, "BUILD", W - 6, 12, True), True), fill=col, anchor="mm")
+    draw_glyph(img, v["glyph"], (W / 2, y + 40, 40), col, col if future else None)
+    y += 72
+    for line in wrap(d, v["headline"].upper() if future else v["headline"], font(15, future), W - 8, 2):
+        d.text((W / 2, y), line, font=font(15, future), fill="white", anchor="mm")
+        y += 19
+    y += 8
+    names = [xc["project"]] if xc.get("project") else []
+    if xc.get("project") and xc.get("scheme") and xc["scheme"] != xc["project"]:
+        names.append(xc["scheme"])
+    for name in names:
+        for line in wrap(d, name, font(13, future), W - 10, 2):
+            d.text((W / 2, y), line, font=font(13, future), fill=sub, anchor="mm")
+            y += 17
+    last = xc.get("last")
+    info = []
+    if last and not xc.get("running"):
+        if last["errors"]:
+            info.append((_n(last["errors"], "error"), XC_RED))
+        if last["warnings"]:
+            info.append((_n(last["warnings"], "warning"), XC_AMBER))
+        if last["test_failures"]:
+            info.append((_n(last["test_failures"], "test") + " failed", XC_RED))
+        took = last["finished"] - last["started"]
+        if took >= 1:
+            info.append((f"took {int(took)} s" if took < 120 else f"took {int(took // 60)} min", sub))
+        info.append((v["detail"], sub))
+    by = H - 18 - 18 * (len(info) - 1)
+    for t, c in info:
+        tt = t.upper() if future else t
+        d.text((W / 2, by), tt, font=font(_fit_text(d, tt, W - 8, 13, future), future), fill=c, anchor="mm")
         by += 18
     return img

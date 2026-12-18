@@ -2,10 +2,11 @@
 import os
 import re
 import subprocess
+import time
 import webbrowser
 
 from .common import IS_MAC, IS_WIN, PORT
-from .live import live_get
+from .live import LIVE, LIVE_LOCK, _running, live_get
 
 _kb = None
 MEDIA = {"mute": "media_volume_mute", "volup": "media_volume_up", "voldown": "media_volume_down",
@@ -39,6 +40,9 @@ def _parse_combo(combo: str):
     return [names.get(p.strip(), p.strip()) for p in parts]
 
 
+XCODE_ACTIONS = ("build", "run", "test", "clean", "stop")
+
+
 def run_action(action: dict, state=None):
     if not action:
         return
@@ -68,6 +72,14 @@ def run_action(action: dict, state=None):
             _keyboard().type(action.get("text", ""))
         elif kind == "page" and state:
             state.go_page(action.get("page", 0), manual=True)
+        elif kind == "xcode":
+            # Through AppleScript (not ⌘B) so Xcode reports progress; see live.xcode_info().
+            do = action.get("do", "build")
+            if do in XCODE_ACTIONS and IS_MAC and _running("Xcode"):
+                with LIVE_LOCK:
+                    LIVE["xcode_pending"] = {"do": do, "t": time.time()}
+                subprocess.run(["osascript", "-e", f'tell application "Xcode" to {do} active workspace document'],
+                               capture_output=True, timeout=10)
         elif kind == "editor":
             webbrowser.open(f"http://localhost:{PORT}")
     except Exception as e:

@@ -1,7 +1,9 @@
 """Live data: front app, now playing, system stats, weather, and the live_loop thread."""
 import copy
 import json
+import glob
 import os
+import plistlib
 import re
 import subprocess
 import threading
@@ -12,7 +14,8 @@ from .common import psutil
 from .common import IS_MAC, IS_WIN, http_get
 
 LIVE = {"cpu": None, "mem": None, "bat": None, "charging": False,
-        "np": None, "front": "", "recent": [], "finder": None}
+        "np": None, "front": "", "recent": [], "finder": None, "xcode": None,
+        "xcode_pending": None}
 LIVE_LOCK = threading.Lock()
 
 
@@ -226,6 +229,121 @@ def finder_info():
     return {"path": path, "name": name, "items": num(n), "selected": num(sel) or 0}
 
 
+# -- Xcode (macOS): project, scheme, build status, while Xcode is the front app.
+# Two sources, because Xcode only reports progress for actions started by AppleScript:
+#  * AppleScript: the open project, its scheme, and whether a scheme action that the
+#    deck started (action type "xcode") is still running.
+#  * DerivedData build/test logs: the result of every build, including ⌘B in Xcode.
+#    Written when a build finishes, so they can't show a build in progress.
+_XCODE_SCRIPT = """tell application "Xcode"
+if (count of workspace documents) is 0 then return "none"
+set ws to active workspace document
+if ws is missing value then return "none"
+set wsPath to path of ws
+set schemeText to ""
+try
+set schemeText to name of active scheme of ws
+end try
+set resultText to ""
+try
+set r to last scheme action result of ws
+if r is not missing value then set resultText to (status of r as string) & "~" & (completed of r)
+end try
+return wsPath & "|" & schemeText & "|" & resultText
+end tell"""
+DERIVED_DATA = os.path.expanduser("~/Library/Developer/Xcode/DerivedData")
+MAC_EPOCH = 978307200          # Xcode log times count from 2001-01-01
+_dd = {"map": {}, "scanned": 0}  # project path -> DerivedData folder
+_manifests = {}                  # manifest path -> (mtime, newest entry)
+
+
+def is_xcode(app: str) -> bool:
+    return "com.apple.dt.xcode" in app.lower().split("|") or app.split("|")[0] == "Xcode"
+
+
+def _derived_dir(ws_path):
+    """The DerivedData folder whose info.plist names this project (rescans at most every 30 s)."""
+    if ws_path in _dd["map"] or time.time() - _dd["scanned"] < 30:
+        return _dd["map"].get(ws_path)
+    _dd["scanned"] = time.time()
+    for info in glob.glob(os.path.join(DERIVED_DATA, "*", "info.plist")):
+        try:
+            with open(info, "rb") as f:
+                wp = plistlib.load(f).get("WorkspacePath")
+        except Exception:
+            continue
+        if wp:
+            _dd["map"][wp.rstrip("/")] = os.path.dirname(info)
+    return _dd["map"].get(ws_path)
+
+
+def _newest_log(manifest):
+    """Newest finished entry of one LogStoreManifest.plist, cached by mtime."""
+    try:
+        mtime = os.path.getmtime(manifest)
+    except OSError:
+        return None
+    cached = _manifests.get(manifest)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    try:
+        with open(manifest, "rb") as f:
+            logs = list((plistlib.load(f).get("logs") or {}).values())
+    except Exception:
+        return None
+    logs = [v for v in logs if v.get("timeStoppedRecording")]
+    if not logs:
+        entry = None
+    else:
+        v = max(logs, key=lambda v: v["timeStoppedRecording"])
+        po = v.get("primaryObservable") or {}
+        entry = {"title": v.get("title", ""),
+                 "status": po.get("highLevelStatus", ""),        # S ok, W warnings, E errors
+                 "errors": int(po.get("totalNumberOfErrors") or 0),
+                 "warnings": int(po.get("totalNumberOfWarnings") or 0),
+                 "test_failures": int(po.get("totalNumberOfTestFailures") or 0),
+                 "started": v.get("timeStartedRecording", 0) + MAC_EPOCH,
+                 "finished": v["timeStoppedRecording"] + MAC_EPOCH}
+    _manifests[manifest] = (mtime, entry)
+    return entry
+
+
+def xcode_last_result(ws_path):
+    """Newest build or test result for this project, from Xcode's own logs."""
+    folder = _derived_dir(ws_path)
+    if not folder:
+        return None
+    found = [e for e in (_newest_log(os.path.join(folder, "Logs", kind, "LogStoreManifest.plist"))
+                         for kind in ("Build", "Test")) if e]
+    return max(found, key=lambda e: e["finished"]) if found else None
+
+
+def xcode_info():
+    """{'project', 'path', 'scheme', 'running', 'action', 'last'} for Xcode's front project.
+    project is None when no project is open; None overall if Xcode can't be asked."""
+    if not IS_MAC:
+        return None
+    try:
+        out = subprocess.run(["osascript", "-e", _XCODE_SCRIPT], capture_output=True, text=True,
+                             timeout=3).stdout.strip()
+    except Exception:
+        return None
+    if out == "none":
+        return {"project": None, "path": "", "scheme": "", "running": False, "action": None, "last": None}
+    parts = out.rsplit("|", 2)    # the path may contain "|"
+    if len(parts) != 3:
+        return None
+    path, scheme, result = parts
+    path = path.rstrip("/")
+    status, _, completed = result.partition("~")
+    running = completed == "false" and status in ("running", "not yet started")
+    with LIVE_LOCK:
+        pending = LIVE["xcode_pending"]
+    action = pending["do"] if running and pending else None
+    return {"project": os.path.splitext(os.path.basename(path))[0], "path": path, "scheme": scheme,
+            "running": running, "action": action, "last": xcode_last_result(path)}
+
+
 def live_loop(state):
     """Front app every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
     last_front, t_sys, t_np, t_wx = None, 0, 0, 0
@@ -239,9 +357,13 @@ def live_loop(state):
             last_front = app
             state.on_front_app(app)
         fi = finder_info() if last_front and is_finder(last_front) else None
+        xc = xcode_info() if last_front and is_xcode(last_front) else None
         with LIVE_LOCK:
             if fi != LIVE["finder"]:
                 LIVE["finder"] = fi
+                changed = True
+            if xc != LIVE["xcode"]:
+                LIVE["xcode"] = xc
                 changed = True
         if psutil and now - t_sys >= 3:
             t_sys = now

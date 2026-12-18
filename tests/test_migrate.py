@@ -15,7 +15,8 @@ def mac(request, monkeypatch):
 
 
 def finder(mac):
-    return ["Finder"] if mac else []
+    """Pages added on a Mac only."""
+    return ["Finder", "Xcode"] if mac else []
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def page_names(cfg):
 def test_v1_flat_keys_become_first_page(with_spotify, mac):
     old = {"brightness": 40, "keys": {"3": MY_KEY}}
     cfg = config.migrate(old)
-    assert cfg["v"] == 6
+    assert cfg["v"] == 7
     assert cfg["pages"][0]["name"] == "Main"
     assert cfg["pages"][0]["keys"]["3"] == MY_KEY
     assert cfg["brightness"] == 40
@@ -60,7 +61,7 @@ def test_migrate_is_idempotent(with_spotify, mac):
 
 
 def test_current_config_is_left_alone(with_spotify, mac):
-    cfg = {"v": 6, "theme": "classic", "auto_switch": False, "brightness": 10,
+    cfg = {"v": 7, "theme": "classic", "auto_switch": False, "brightness": 10,
            "side": {"type": "text", "height": 360, "text": "hi"},
            "pages": [{"name": "Only", "apps": [], "keys": {"1": MY_KEY}}]}
     assert config.migrate(cfg) == cfg
@@ -96,7 +97,7 @@ def test_default_config_is_current():
 
 def test_v5_gets_finder_page_on_mac_only(with_spotify, mac):
     cfg = config.migrate({"v": 5, "pages": [{"name": "Home", "keys": {"1": MY_KEY}}]})
-    assert cfg["v"] == 6
+    assert cfg["v"] == 7
     assert page_names(cfg) == ["Home"] + finder(mac)
     assert cfg["pages"][0]["keys"] == {"1": MY_KEY}
     if mac:
@@ -107,5 +108,45 @@ def test_v5_gets_finder_page_on_mac_only(with_spotify, mac):
 def test_v5_existing_finder_page_not_replaced(with_spotify, mac):
     mine = {"name": "finder", "apps": ["Finder"], "keys": {"4": MY_KEY}}
     cfg = config.migrate({"v": 5, "pages": [{"name": "Home"}, mine]})
-    assert page_names(cfg) == ["Home", "finder"]
+    assert page_names(cfg) == ["Home", "finder"] + (["Xcode"] if mac else [])
     assert cfg["pages"][1]["keys"] == {"4": MY_KEY}
+
+
+def coding_v6():
+    return {"name": "Coding", "apps": list(config.CODING_APPS_V6), "keys": {"1": MY_KEY}}
+
+
+def test_v6_adds_xcode_page_and_moves_xcode_off_untouched_coding(with_spotify, mac):
+    cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, coding_v6()]})
+    assert cfg["v"] == 7
+    assert page_names(cfg) == ["Home", "Coding"] + (["Xcode"] if mac else [])
+    coding = cfg["pages"][1]
+    assert coding["keys"] == {"1": MY_KEY}
+    assert ("Xcode" in coding["apps"]) == (not mac), "only moved when the Xcode page was added"
+    if mac:
+        assert cfg["pages"][2]["apps"] == ["Xcode", "com.apple.dt.Xcode"]
+        assert cfg["pages"][2]["keys"]["1"]["live"] == {"type": "xcode"}
+
+
+def test_v6_edited_coding_list_left_alone(with_spotify, mac):
+    edited = coding_v6()
+    edited["apps"].append("Nova")
+    cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, edited]})
+    assert cfg["pages"][1]["apps"] == config.CODING_APPS_V6 + ["Nova"]
+
+
+def test_v6_existing_xcode_page_kept_and_coding_untouched(with_spotify, mac):
+    mine = {"name": "XCODE", "apps": ["Xcode"], "keys": {"2": MY_KEY}}
+    cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, coding_v6(), mine]})
+    assert page_names(cfg) == ["Home", "Coding", "XCODE"]
+    assert cfg["pages"][1]["apps"] == config.CODING_APPS_V6
+    assert cfg["pages"][2]["keys"] == {"2": MY_KEY}
+
+
+def test_xcode_in_front_picks_xcode_page_after_upgrade(with_spotify, monkeypatch):
+    from ajazz_deck import state as state_mod
+    monkeypatch.setattr(config, "IS_MAC", True)
+    cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, coding_v6()]})
+    st = state_mod.State(cfg)
+    assert page_names(cfg)[st.page_for_app("Xcode|com.apple.dt.Xcode")] == "Xcode"
+    assert page_names(cfg)[st.page_for_app("Terminal|com.apple.Terminal")] == "Coding"

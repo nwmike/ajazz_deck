@@ -62,7 +62,7 @@ PRESET_PAGES = [
          "8": _k("volume-plus", "Vol +", "#fbbf24", _keys("volup")),
          "15": HOME_KEY}},
     {"name": "Coding",
-     "apps": ["Code", "Visual Studio Code", "Cursor", "Xcode", "Terminal", "iTerm2", "Ghostty",
+     "apps": ["Code", "Visual Studio Code", "Cursor", "Terminal", "iTerm2", "Ghostty",
               "WindowsTerminal", "PyCharm", "IntelliJ IDEA"],
      "keys": {
          "1": _k("file-search-outline", "Open file", "#a78bfa", _keys("cmd+p")),
@@ -86,6 +86,10 @@ def _shell(command):
     return {"type": "shell", "command": command}
 
 
+def _xcode(do):
+    return {"type": "xcode", "do": do}
+
+
 # Pages that only make sense on a Mac (added there only).
 MAC_PRESET_PAGES = [
     {"name": "Finder",
@@ -106,7 +110,32 @@ MAC_PRESET_PAGES = [
          "13": _k("apps", "Apps", "#38bdf8", _keys("cmd+shift+a")),
          "14": _k("file-eye-outline", "Preview", "#f472b6", _keys("space")),
          "15": HOME_KEY}},
+    {"name": "Xcode",
+     "apps": ["Xcode", "com.apple.dt.Xcode"],
+     "keys": {
+         "1": {"live": {"type": "xcode"}, "color": "#38bdf8", "action": _xcode("build")},
+         "2": _k("play", "Run", "#34d399", _xcode("run")),
+         "3": _k("stop", "Stop", "#f87171", _keys("cmd+.")),
+         "4": _k("flask-outline", "Test", "#a78bfa", _xcode("test")),
+         "5": _k("broom", "Clean", "#fbbf24", _keys("cmd+shift+k")),
+         "6": _k("file-search-outline", "Open quickly", "#a78bfa", _keys("cmd+shift+o")),
+         "7": _k("text-search", "Find", "#38bdf8", _keys("cmd+shift+f")),
+         "8": _k("chevron-up", "Prev issue", "#fbbf24", _keys("cmd+shift+'")),
+         "9": _k("chevron-down", "Next issue", "#fbbf24", _keys("cmd+'")),
+         "10": _k("comment-outline", "Comment", "#94a3b8", _keys("cmd+/")),
+         "11": _k("dock-left", "Navigator", "#64748b", _keys("cmd+0")),
+         "12": _k("dock-bottom", "Debug area", "#64748b", _keys("cmd+shift+y")),
+         "13": _k("dock-right", "Inspector", "#64748b", _keys("cmd+alt+0")),
+         "14": _k("eye-outline", "Canvas", "#f472b6", _keys("cmd+alt+enter")),
+         "15": HOME_KEY}},
 ]
+# The Coding page's app list as v6 and earlier created it (it included Xcode).
+CODING_APPS_V6 = ["Code", "Visual Studio Code", "Cursor", "Xcode", "Terminal", "iTerm2", "Ghostty",
+                  "WindowsTerminal", "PyCharm", "IntelliJ IDEA"]
+
+
+def mac_preset(name):
+    return copy.deepcopy(next(p for p in MAC_PRESET_PAGES if p["name"] == name))
 
 
 def preset_pages():
@@ -119,7 +148,7 @@ def preset_pages():
 
 
 DEFAULT_CONFIG = {
-    "v": 6,
+    "v": 7,
     "theme": "future",
     "auto_switch": True,
     "brightness": 70,
@@ -171,11 +200,20 @@ def migrate(old: dict) -> dict:
     if cfg.get("v", 5) < 6:
         # Finder page (macOS). Skipped if there's already a page with that name.
         names = {p.get("name", "").lower() for p in cfg["pages"]}
-        if IS_MAC:
-            for preset in copy.deepcopy(MAC_PRESET_PAGES):
-                if preset["name"].lower() not in names:
-                    cfg["pages"].append(preset)
+        if IS_MAC and "finder" not in names:
+            cfg["pages"].append(mac_preset("Finder"))
         cfg["v"] = 6
+    if cfg.get("v", 6) < 7:
+        # Xcode page (macOS). Xcode leaves the Coding page only if that page still has
+        # the app list this program gave it; a list the user edited is left alone.
+        if IS_MAC:
+            names = {p.get("name", "").lower() for p in cfg["pages"]}
+            if "xcode" not in names:
+                cfg["pages"].append(mac_preset("Xcode"))
+                for p in cfg["pages"]:
+                    if p.get("name") == "Coding" and p.get("apps") == CODING_APPS_V6:
+                        p["apps"] = [a for a in p["apps"] if a != "Xcode"]
+        cfg["v"] = 7
     cfg.setdefault("theme", "future")
     cfg.setdefault("auto_switch", True)
     return cfg

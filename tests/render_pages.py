@@ -29,12 +29,29 @@ def fake_live():
         live.LIVE.update(cpu=23, mem=61, bat=84, charging=True,
                       np={"state": "playing", "title": "Midnight City", "artist": "M83",
                           "pos": 95.0, "dur": 243.0, "app": "Music", "t": time.time()},
-                      finder={"path": os.path.expanduser("~/Projects/ajazz-deck/"), "name": "ajazz-deck",
-                              "items": 12, "selected": 2})
+                      )
+
+
+# App-specific live data exists only while that app is in front, so fake it per page.
+APP_LIVE = {
+    "finder": {"finder": {"path": os.path.expanduser("~/Projects/ajazz-deck/"), "name": "ajazz-deck",
+                          "items": 12, "selected": 2}},
+    "xcode": {"xcode": {"project": "Dronewars", "path": "/x/Dronewars.xcodeproj", "scheme": "Dronewars",
+                        "running": False, "action": None,
+                        "last": {"title": "Build Dronewars", "status": "W", "errors": 0, "warnings": 2,
+                                 "test_failures": 0, "started": time.time() - 380, "finished": time.time() - 335}}},
+}
+
+
+def set_app_live(page_name):
+    with live.LIVE_LOCK:
+        live.LIVE.update(finder=None, xcode=None)
+        live.LIVE.update(APP_LIVE.get(page_name.lower(), {}))
     live._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
 
 
 def deck_image(cfg, page, theme):
+    set_app_live(cfg["pages"][page].get("name", ""))
     W = PAD * 2 + 5 * KEY + 4 * GAP + 16 + SIDE_W
     H = PAD * 2 + 3 * KEY + 2 * GAP
     im = Image.new("RGB", (W, H), "#e9e6df")

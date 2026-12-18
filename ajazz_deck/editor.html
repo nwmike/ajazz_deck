@@ -181,7 +181,7 @@ function pagePanel(ed){
 }
 
 /* ---------- key editor ---------- */
-const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
+const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['xcode','Xcode build status'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
 function renderEditor(){
   const ed=$('editor');
   if(sel=='side')return sideEditor(ed);
@@ -211,7 +211,7 @@ function renderEditor(){
   }
   h+=field(colorLbl,'<div class="row"><input type="color" id="color" value="'+(k.color||(isLive?'#22d3ee':'#22d3ee'))+'"><span class="hint" style="margin:0">'+(future()?'Frame, glow and icon tint':'Key background')+'</span></div>');
   const a=k.action||{type:'none'};
-  h+=field('When pressed','<select id="atype">'+[['none','Nothing'],['open','Open app, file or website'],['keys','Keyboard shortcut'],['text','Type text'],['shell','Run command'],['page','Go to page'],['editor','Open this editor']].map(([v,t])=>`<option value="${v}" ${a.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
+  h+=field('When pressed','<select id="atype">'+[['none','Nothing'],['open','Open app, file or website'],['keys','Keyboard shortcut'],['text','Type text'],['shell','Run command'],['page','Go to page'],['editor','Open this editor']].concat(IS_WIN?[]:[['xcode','Xcode: build, run, test']]).map(([v,t])=>`<option value="${v}" ${a.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
   h+=`<div id="afields"></div><div class="row" style="margin-top:16px"><button class="pri" id="test">Test action</button><button class="danger" id="clear">Clear key</button></div>`;
   ed.innerHTML=h;
 
@@ -306,6 +306,10 @@ function actionFields(){
   }else if(a.type=='page'){
     F.innerHTML=field('Page','<select id="pg">'+S.pages.map((p,i)=>`<option value="${i}" ${a.page==i?'selected':''}>${esc(p.name)}</option>`).join('')+`<option value="next" ${a.page=='next'?'selected':''}>Next page</option><option value="prev" ${a.page=='prev'?'selected':''}>Previous page</option></select>`);
     const pg=$('pg');const setp=()=>{const v=pg.value;set().action={type:'page',page:isNaN(+v)?v:+v};save(1)};pg.onchange=setp;if(a.page===undefined)setp();
+  }else if(a.type=='xcode'){
+    const XA=[['build','Build'],['run','Run'],['test','Test'],['clean','Clean'],['stop','Stop']];
+    F.innerHTML=field('Xcode action','<select id="xa">'+XA.map(([v,t])=>`<option value="${v}" ${(a.do||'build')==v?'selected':''}>${t}</option>`).join('')+'</select>')+'<p class="hint">Runs on the project open in Xcode. The build status key shows its progress.</p>';
+    const xa=$('xa');const setx=()=>{set().action={type:'xcode',do:xa.value};save(1)};xa.onchange=setx;if(!a.do)setx();
   }else F.innerHTML='';
 }
 async function fetchAppIcon(path,quiet){
@@ -325,6 +329,7 @@ async function autoIcons(){
     else if(a.type=='keys'){k.glyph=AUTO[(a.combo||'').toLowerCase()]||'keyboard-outline';n++}
     else if(a.type=='text'){k.glyph='form-textbox';n++}
     else if(a.type=='shell'){k.glyph='console';n++}
+    else if(a.type=='xcode'){k.glyph={run:'play',test:'flask-outline',clean:'broom',stop:'stop'}[a.do]||'hammer';n++}
     else if(a.type=='page'){k.glyph=a.page=='prev'?'arrow-left-bold':a.page===0?'home':'arrow-right-bold';n++}
     else if(a.type=='editor'){k.glyph='pencil';n++}}
   save(1);renderEditor();toast(n?`Added ${n} icon${n>1?'s':''}`:'Every key already has an icon');
