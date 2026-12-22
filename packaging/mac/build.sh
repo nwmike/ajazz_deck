@@ -6,6 +6,10 @@
 # SIGN_ID="Apple Development: …" signs with your certificate, so macOS remembers the app's
 # permissions across rebuilds. It puts the certificate's name in the app, so don't share that
 # build. Without SIGN_ID the app is signed ad hoc.
+#
+# For a build to share: SIGN_ID="Developer ID Application: …" NOTARY_PROFILE=ajazz-notary
+# also has Apple check (notarize) it, so it opens without a warning. The profile comes from
+# `xcrun notarytool store-credentials`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 VENV=.venv
@@ -18,9 +22,22 @@ export AJAZZ_ICON="$PWD/build/AjazzDeck.icns"
 "$VENV/bin/python" packaging/mac/make_icon.py "$AJAZZ_ICON"
 "$VENV/bin/pyinstaller" --noconfirm --log-level WARN --distpath dist --workpath build packaging/mac/AjazzDeck.spec
 APP="dist/Ajazz Deck.app"
-codesign --force --deep --sign "${SIGN_ID:--}" "$APP"
+if [ -n "${SIGN_ID:-}" ]; then
+  # Hardened runtime + timestamp: required for notarization.
+  codesign --force --deep --options runtime --timestamp \
+    --entitlements packaging/mac/entitlements.plist --sign "$SIGN_ID" "$APP"
+else
+  codesign --force --deep --sign - "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 ZIP="dist/Ajazz-Deck-$AJAZZ_VERSION-$(uname -m).zip"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP"      # fails if Apple rejected it
+  spctl --assess --type execute --verbose "$APP"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+fi
 echo "Built $APP ($(du -sh "$APP" | cut -f1)) and $ZIP"
