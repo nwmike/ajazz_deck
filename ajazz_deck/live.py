@@ -254,7 +254,7 @@ end tell"""
 DERIVED_DATA = os.path.expanduser("~/Library/Developer/Xcode/DerivedData")
 MAC_EPOCH = 978307200          # Xcode log times count from 2001-01-01
 _dd = {"map": {}, "scanned": 0}  # project path -> DerivedData folder
-_manifests = {}                  # manifest path -> (mtime, newest entry)
+_manifests = {}                  # manifest path -> ((mtime, size), newest entry)
 
 
 def is_xcode(app: str) -> bool:
@@ -278,13 +278,14 @@ def _derived_dir(ws_path):
 
 
 def _newest_log(manifest):
-    """Newest finished entry of one LogStoreManifest.plist, cached by mtime."""
+    """Newest finished entry of one LogStoreManifest.plist, cached until the file changes."""
     try:
-        mtime = os.path.getmtime(manifest)
+        st = os.stat(manifest)
+        stamp = (st.st_mtime_ns, st.st_size)
     except OSError:
         return None
     cached = _manifests.get(manifest)
-    if cached and cached[0] == mtime:
+    if cached and cached[0] == stamp:
         return cached[1]
     try:
         with open(manifest, "rb") as f:
@@ -304,7 +305,7 @@ def _newest_log(manifest):
                  "test_failures": int(po.get("totalNumberOfTestFailures") or 0),
                  "started": v.get("timeStartedRecording", 0) + MAC_EPOCH,
                  "finished": v["timeStoppedRecording"] + MAC_EPOCH}
-    _manifests[manifest] = (mtime, entry)
+    _manifests[manifest] = (stamp, entry)
     return entry
 
 

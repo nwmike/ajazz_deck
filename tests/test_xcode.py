@@ -37,11 +37,14 @@ def derived(tmp_path, monkeypatch):
     monkeypatch.setattr(live, "_dd", {"map": {}, "scanned": 0})
     monkeypatch.setattr(live, "_manifests", {})
 
+    writes = []
+
     def write(kind, *entries):
+        writes.append(kind)
         path = proj / "Logs" / kind / "LogStoreManifest.plist"
         with open(path, "wb") as f:
             plistlib.dump({"logFormatVersion": 11, "logs": {str(i): e for i, e in enumerate(entries)}}, f)
-        os.utime(path, (time.time(), time.time() + len(entries)))  # new mtime each write
+        os.utime(path, (time.time(), time.time() + len(writes)))  # new mtime each write, even on a coarse clock
     return write
 
 

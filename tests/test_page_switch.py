@@ -61,7 +61,7 @@ def test_release_after_page_switch_clears_key(fake_hid, run_deck):
 def test_double_press_on_home_stays_home(fake_hid, run_deck):
     """Home is key 15 on app pages; key 15 on the first page is often another page key.
     The second press of a double press must not trigger that one."""
-    cfg = config.migrate({"v": 9, "pages": [
+    cfg = config.migrate({"v": config.DEFAULT_CONFIG["v"], "pages": [
         {"name": "Home", "keys": {"15": {"label": "MUSIC", "action": {"type": "page", "page": 1}}}},
         {"name": "Music", "keys": {"15": {"label": "HOME", "action": {"type": "page", "page": 0}}}},
     ]})
@@ -89,7 +89,7 @@ def test_double_press_on_home_stays_home(fake_hid, run_deck):
 def test_failed_write_reconnects_and_repaints(fake_hid, run_deck, monkeypatch):
     """hidapi returns -1 for a failed write; that must not leave a half-drawn deck."""
     monkeypatch.setattr(runner.time, "sleep", lambda s, real=time.sleep: real(min(s, 0.05)))
-    cfg = config.migrate({"v": 9, "pages": [{"name": "Home", "keys": {"1": {"label": "A"}}}]})
+    cfg = config.migrate({"v": config.DEFAULT_CONFIG["v"], "pages": [{"name": "Home", "keys": {"1": {"label": "A"}}}]})
     os.makedirs(common.ICON_DIR, exist_ok=True)
     config.save_config(cfg)
     st = state_mod.State(cfg)
