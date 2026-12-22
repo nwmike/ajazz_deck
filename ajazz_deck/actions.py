@@ -50,6 +50,8 @@ def run_action(action: dict, state=None):
     try:
         if kind == "open":
             target = action.get("target", "")
+            if state:
+                state.opening(target)
             if re.match(r"^[a-z][a-z0-9+.-]*://", target):
                 webbrowser.open(target)
             elif IS_MAC:
@@ -74,7 +76,7 @@ def run_action(action: dict, state=None):
         elif kind == "text":
             _keyboard().type(action.get("text", ""))
         elif kind == "page" and state:
-            state.go_page(action.get("page", 0), manual=True)
+            state.go_page(action.get("page", 0))
         elif kind == "xcode":
             # Through AppleScript (not ⌘B) so Xcode reports progress; see live.xcode_info().
             do = action.get("do", "build")

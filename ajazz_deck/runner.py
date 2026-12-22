@@ -3,10 +3,11 @@ import json
 import os
 import threading
 import time
+from collections import deque
 
 from PIL import Image
 from .actions import run_action
-from .common import CONFIG_PATH
+from .common import CONFIG_PATH, debug
 from .config import migrate
 from .device import Deck, SIDE_INDEX, pos_to_hw
 from .render import accent_of, render_key, render_side
@@ -26,6 +27,7 @@ def paint(deck, state):
             deck.set_image(pos_to_hw(pos), render_key(k, theme, pos))
     paint_side(deck, cfg, page, theme)
     deck.flush()
+    return page
 
 
 def paint_side(deck, cfg, page, theme, flush=False):
@@ -62,12 +64,19 @@ def flash(deck, pos, k, theme):
     deck.flush()
 
 
+BOUNCE = 0.4         # seconds a repeat press still counts for the page it just left
+ASLEEP = 20          # a gap this long between loops means the computer slept
 RECONNECT_EVERY = 3  # seconds between attempts to open the deck
+
+
+def key_at(cfg, page, pos):
+    pages = cfg["pages"]
+    return (pages[page].get("keys") or {}).get(str(pos)) if page < len(pages) else None
 
 
 def device_loop(state):
     last_wait = None
-    while True:
+    while not state.stopped:
         try:
             deck = Deck()
         except OSError as e:
@@ -86,20 +95,54 @@ def device_loop(state):
             last_beat, last_minute = time.time(), time.strftime("%H%M")
             mtime = os.path.getmtime(CONFIG_PATH)
             pressed = {}
-            while True:
+            shown = None         # page on the deck's screen (state.page may be ahead of it)
+            queue = deque()      # (pos, down, page the user was looking at)
+            last_pos = None      # last key pressed
+            switched = None      # (page left, key that was pressed, when the new page was up)
+
+            def repaint():
+                nonlocal shown, switched
+                t0, old = time.monotonic(), shown
+                shown = paint(deck, state)
+                if old is not None and old != shown:
+                    # Presses made while drawing were aimed at the page that was there.
+                    queue.extend((p, d, old) for p, d in deck.read_pending())
+                    switched = (old, last_pos, time.monotonic())
+                    debug(f"Page {old} -> {shown} drawn in {switched[2] - t0:.2f} s, {len(queue)} events waiting")
+
+            last_loop = time.time()
+            while not state.stopped:
+                if time.time() - last_loop > ASLEEP:
+                    print("Back from sleep, repainting the deck.")
+                    deck.wake()
+                    state.dirty = True
+                last_loop = time.time()
                 if state.dirty:
-                    paint(deck, state)
+                    repaint()
                 elif state.live_dirty:
                     paint_live(deck, state)
-                ev = deck.read_key(100)
+                ev = queue.popleft() if queue else deck.read_key(100)
                 if ev:
-                    pos, down = ev
-                    cfg, page, theme = snapshot(state)
-                    k = cfg["pages"][page].get("keys", {}).get(str(pos))
+                    pos, down = ev[:2]
+                    state.touch()
+                    cfg, _, theme = snapshot(state)
+                    page = ev[2] if len(ev) > 2 else shown
+                    if down and switched and len(ev) == 2 and pos == switched[1] \
+                            and time.monotonic() - switched[2] < BOUNCE:
+                        page = switched[0]   # double press: Home twice is Home, not Home + key 15
+                    k = key_at(cfg, page, pos)
+                    if down:
+                        debug(f"Key {pos} on page {page}: {(k or {}).get('label') or '-'}")
+                        last_pos = pos
                     if k and down:
-                        flash(deck, pos, k, theme)
+                        if page == shown:
+                            flash(deck, pos, k, theme)
                         pressed[pos] = (k, theme)
-                        threading.Thread(target=run_action, args=(k.get("action"), state), daemon=True).start()
+                        action = k.get("action") or {}
+                        if action.get("type") == "page":   # instant, and keeps presses in order
+                            run_action(action, state)
+                        else:
+                            threading.Thread(target=run_action, args=(action, state), daemon=True).start()
                     elif not down and pos in pressed:
                         # Restore the key from the page showing NOW. If the press
                         # switched pages, that's the new page's key, not the one
@@ -107,7 +150,7 @@ def device_loop(state):
                         pressed.pop(pos)
                         time.sleep(0.03)
                         if state.dirty:
-                            paint(deck, state)
+                            repaint()
                         else:
                             cfg, page, theme = snapshot(state)
                             cur = cfg["pages"][page].get("keys", {}).get(str(pos))

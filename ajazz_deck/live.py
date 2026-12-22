@@ -401,18 +401,26 @@ def browser_info(name):
     return dict(blank, url=url, title=title.strip(), site=site_of(url))
 
 
+def front_loop(state):
+    """Front app every 0.5 s, on its own thread: live_loop can block for seconds (AppleScript
+    to an app that is still launching, slow weather), which used to delay page switches."""
+    while True:
+        app = front_app()
+        if app and app != state.front:
+            state.on_front_app(app)
+        state.tick()
+        time.sleep(0.5)
+
+
 def live_loop(state):
-    """Front app every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
-    last_front, t_sys, t_np, t_wx = None, 0, 0, 0
+    """Front app's own data every 1 s, system stats every 3 s, now playing every 2 s, weather every 10 min."""
+    t_sys, t_np, t_wx = 0, 0, 0
     if psutil:
         psutil.cpu_percent(None)
     while True:
         now = time.time()
         changed = False
-        app = front_app()
-        if app and app != last_front:
-            last_front = app
-            state.on_front_app(app)
+        last_front = state.front
         fi = finder_info() if last_front and is_finder(last_front) else None
         xc = xcode_info() if last_front and is_xcode(last_front) else None
         br = browser_info(browser_of(last_front)) if last_front and browser_of(last_front) else None

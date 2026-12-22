@@ -41,9 +41,15 @@ class Deck:
             raise OSError(f"deck not found or busy ({last_err})")
         self.lock = threading.Lock()
 
+    def _write(self, packet: bytes):
+        # hidapi reports a failed write by returning -1, not by raising. Carrying on after a
+        # lost image packet leaves the deck out of step (blank), so make the caller reconnect.
+        if self.dev.write(packet) < 0:
+            raise OSError("USB write failed")
+
     def _send(self, payload: bytes):
         with self.lock:
-            self.dev.write(b"\x00" + payload.ljust(PACKET_SIZE, b"\x00")[:PACKET_SIZE])
+            self._write(b"\x00" + payload.ljust(PACKET_SIZE, b"\x00")[:PACKET_SIZE])
 
     def cmd(self, name: bytes, args: bytes = b""):
         self._send(PREFIX + name + args)
@@ -62,12 +68,27 @@ class Deck:
         data = buf.getvalue()
         with self.lock:
             head = PREFIX + b"BAT" + len(data).to_bytes(4, "big") + bytes([hw])
-            self.dev.write(b"\x00" + head.ljust(PACKET_SIZE, b"\x00"))
+            self._write(b"\x00" + head.ljust(PACKET_SIZE, b"\x00"))
             for i in range(0, len(data), PACKET_SIZE):
-                self.dev.write(b"\x00" + data[i:i + PACKET_SIZE].ljust(PACKET_SIZE, b"\x00"))
+                self._write(b"\x00" + data[i:i + PACKET_SIZE].ljust(PACKET_SIZE, b"\x00"))
+
+    def read_pending(self):
+        """Key events already waiting (pressed while we were busy drawing)."""
+        out = []
+        for _ in range(64):
+            data = bytes(self.dev.read(PACKET_SIZE, 1) or b"")
+            if not data:
+                break
+            ev = self._key_event(data)
+            if ev:
+                out.append(ev)
+        return out
 
     def read_key(self, timeout_ms=100):
-        data = bytes(self.dev.read(PACKET_SIZE, timeout_ms) or b"")
+        return self._key_event(bytes(self.dev.read(PACKET_SIZE, timeout_ms) or b""))
+
+    @staticmethod
+    def _key_event(data):
         if data.startswith(b"ACK") and len(data) > 10 and data[9] in HW_TO_POS:
             return HW_TO_POS[data[9]], data[10] == 1
         return None

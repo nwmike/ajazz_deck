@@ -154,9 +154,10 @@ def preset_pages():
 
 
 DEFAULT_CONFIG = {
-    "v": 8,
+    "v": 9,
     "theme": "future",
     "auto_switch": True,
+    "return_after": 15,
     "brightness": 70,
     "side": {"type": "auto", "height": 360, "color": "#05080f", "text": "", "image": ""},
     "pages": [{"name": "Home", "apps": [], "keys": {
@@ -228,6 +229,10 @@ def migrate(old: dict) -> dict:
                 if p.get("name") == "Browsing" and (p.get("keys") or {}).get("12") == BROWSING_KEY12_V7:
                     p["keys"]["12"] = copy.deepcopy(TAB_KEY)
         cfg["v"] = 8
+    if cfg.get("v", 8) < 9:
+        # Idle seconds before a page picked on the deck returns to the front app's page.
+        cfg.setdefault("return_after", 15)
+        cfg["v"] = 9
     cfg.setdefault("theme", "future")
     cfg.setdefault("auto_switch", True)
     return cfg

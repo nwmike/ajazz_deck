@@ -28,6 +28,8 @@ macOS gotcha: on Apple silicon the deck did not appear at all until
 - Every output report is **1024 bytes** after a leading report-ID byte `0x00`, zero-padded.
 - 512-byte packets work for short commands (brightness, clear) but **images fail
   silently** (keys stay blank). The original AKP153 uses 512; the E needs 1024.
+- hidapi's `write` returns **-1** on failure instead of raising. Check it: a lost image packet
+  may leave the deck out of step (suspected cause of a blank deck, *unverified*).
 - Commands start with `CRT\x00\x00` followed by a 3-letter opcode.
 
 | Command | Bytes after `CRT\x00\x00` | Notes |

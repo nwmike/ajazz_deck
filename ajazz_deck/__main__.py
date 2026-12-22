@@ -6,7 +6,7 @@ import webbrowser
 
 from .common import DATA_DIR, PORT
 from .config import load_config
-from .live import live_loop
+from .live import front_loop, live_loop
 from .render import mdi_names
 from .runner import device_loop
 from .server import start_server
@@ -23,6 +23,7 @@ def main():
     except OSError as e:
         sys.exit(f"Port {PORT} is busy - is the driver already running? ({e})")
     threading.Thread(target=mdi_names, daemon=True).start()
+    threading.Thread(target=front_loop, args=(state,), daemon=True).start()
     threading.Thread(target=live_loop, args=(state,), daemon=True).start()
     if "--open" in sys.argv:
         webbrowser.open(f"http://localhost:{PORT}")

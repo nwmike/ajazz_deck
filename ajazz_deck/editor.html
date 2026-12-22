@@ -80,6 +80,7 @@ input[type=color]{width:44px;height:32px;border:none;background:none;padding:0;f
   <span class="status">In front: <b id="front">—</b></span>
   <span class="spacer"></span>
   <label class="switch" style="margin:0"><input type="checkbox" id="auto"> Switch pages with the app in front</label>
+  <label class="switch" style="margin:0" title="When you pick another page on the deck, go back to the front app's page after this long without a key press">Return after <select id="ret"></select></label>
   <div class="seg" id="theme"><button data-t="future">Future</button><button data-t="classic">Classic</button></div>
   <span class="status">Brightness</span><input id="bright" type="range" min="5" max="100" style="width:110px">
 </header>
@@ -114,7 +115,7 @@ function applyMeta(r){
 }
 async function load(){
   const r=await api('/api/state');S=r.config;ver=r.version;page=r.page;IS_WIN=r.platform.startsWith('win');applyMeta(r);
-  $('bright').value=S.brightness||70;$('auto').checked=S.auto_switch!==false;themeSeg();
+  $('bright').value=S.brightness||70;$('auto').checked=S.auto_switch!==false;retSel();themeSeg();
   renderTabs();renderGrid();renderEditor();
 }
 function save(now){
@@ -123,7 +124,13 @@ function save(now){
 }
 function themeSeg(){[...$('theme').children].forEach(b=>{b.className=(b.dataset.t===(S.theme||'future'))?'on':'';b.onclick=()=>{S.theme=b.dataset.t;themeSeg();save(1);renderEditor()}})}
 $('bright').oninput=e=>{S.brightness=+e.target.value;save()};
-$('auto').onchange=e=>{S.auto_switch=e.target.checked;save(1)};
+$('auto').onchange=e=>{S.auto_switch=e.target.checked;retSel();save(1)};
+function retSel(){
+  const cur=S.return_after??15,o=[5,10,15,30,60,120];if(cur&&!o.includes(cur))o.push(cur);o.sort((a,b)=>a-b);
+  $('ret').innerHTML=o.concat(0).map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${n?esc(n)+' s':'never'}</option>`).join('');
+  $('ret').disabled=S.auto_switch===false;
+}
+$('ret').onchange=e=>{S.return_after=+e.target.value;save(1)};
 
 function renderTabs(){
   const t=$('tabs');t.innerHTML='';

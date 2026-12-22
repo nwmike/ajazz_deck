@@ -114,6 +114,7 @@ keys can run shell commands.
 | Shortcut / text keys do nothing | Grant **Accessibility** to the exact Python the driver runs with (see above), then restart the driver. |
 | Now playing is empty | Grant **Automation** for Music/Spotify. It only asks apps that are already running. |
 | "Port 8765 is busy" | The driver is already running (maybe at login). Use that one, or set `AJAZZ_PORT`. |
+| The deck leaves the page I picked | After 15 s without a key press it returns to the front app's page. Change or turn that off with **Return after** at the top of the editor. |
 | Pages don't switch with the app | Check the page's app list in the editor against the name or bundle ID in the `Front app:` lines that `python3 ajazz_deck.py --verbose` prints. |
 
 ## Development

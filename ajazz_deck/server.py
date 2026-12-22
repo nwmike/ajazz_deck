@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             st.set_config(body["config"])
             return self._send(200, {"ok": True, "version": st.version})
         if u.path == "/api/page":
-            st.go_page(body.get("page", 0), manual=True)
+            st.go_page(body.get("page", 0), hold="editor")
             return self._send(200, {"ok": True})
         if u.path == "/api/test":
             threading.Thread(target=run_action, args=(body.get("action"), st), daemon=True).start()
