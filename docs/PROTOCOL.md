@@ -71,7 +71,7 @@ The same numbers address both images and key events.
 - **Format:** baseline JPEG (quality 90 works), RGB.
 - **Size limit:** keep each JPEG under about **10 KB**. A 10,367-byte side strip had its last
   16-pixel block row garbled from roughly byte 10,000 on (upright: a band at the lower left).
-  The exact limit is *unverified*; the driver stays under 9 KB by lowering the quality.
+  Capping the size fixed it on a real deck. The exact limit is *unverified*; the driver stays under 9 KB by lowering the quality.
 - **Rotation:** the panel shows images rotated a quarter turn, so pre-rotate **90° CCW**
   (`PIL: img.rotate(90, expand=True)`). No mirroring.
 - **Key size:** **100×100** fills a key window edge to edge (found by stepping 85→120 on
