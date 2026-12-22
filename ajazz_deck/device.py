@@ -12,6 +12,7 @@ ROTATE = 90               # pre-rotation so images appear upright
 SIDE_INDEX = 16           # side strip = one tall image at index 16
 SIDE_W = 80
 PREFIX = b"CRT\x00\x00"
+MAX_JPEG = 9 * 1024       # the deck garbles the end of images over about 10 KB
 
 
 def pos_to_hw(pos: int) -> int:
@@ -22,6 +23,16 @@ def pos_to_hw(pos: int) -> int:
 
 HW_TO_POS = {pos_to_hw(p): p for p in range(1, 16)}
 
+
+
+def encode_jpeg(img: Image.Image) -> bytes:
+    """JPEG at quality 90, or as much lower as it takes to fit MAX_JPEG."""
+    for quality in range(90, 5, -5):
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=quality)
+        if buf.tell() <= MAX_JPEG:
+            break
+    return buf.getvalue()
 
 
 class Deck:
@@ -63,9 +74,7 @@ class Deck:
     def set_image(self, hw: int, img: Image.Image, size=None):
         size = size or (KEY_PX, KEY_PX)
         img = img.convert("RGB").resize(size, Image.LANCZOS).rotate(ROTATE, expand=True)
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=90)
-        data = buf.getvalue()
+        data = encode_jpeg(img)
         with self.lock:
             head = PREFIX + b"BAT" + len(data).to_bytes(4, "big") + bytes([hw])
             self._write(b"\x00" + head.ljust(PACKET_SIZE, b"\x00"))
