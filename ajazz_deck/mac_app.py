@@ -28,7 +28,7 @@ import objc  # noqa: E402
 from AppKit import (NSAlert, NSAlertFirstButtonReturn, NSApplication,  # noqa: E402
                     NSApplicationActivationPolicyAccessory, NSImage, NSMenu, NSMenuItem,
                     NSStatusBar, NSVariableStatusItemLength, NSWorkspace)
-from Foundation import NSURL, NSObject, NSTimer  # noqa: E402
+from Foundation import NSURL, NSBundle, NSObject, NSTimer  # noqa: E402
 
 from . import actions  # noqa: E402
 from .common import DATA_DIR, PORT  # noqa: E402
@@ -62,7 +62,11 @@ def login_service():
     if not BUNDLED:
         return None
     try:
-        objc.loadBundle("ServiceManagement", {}, "/System/Library/Frameworks/ServiceManagement.framework")
+        # Not objc.loadBundle: it wraps every class in the process (~200 MB).
+        NSBundle.bundleWithPath_("/System/Library/Frameworks/ServiceManagement.framework").load()
+        for sel in (b"registerAndReturnError:", b"unregisterAndReturnError:"):
+            objc.registerMetaDataForSelector(b"SMAppService", sel, {
+                "retval": {"type": objc._C_NSBOOL}, "arguments": {2: {"type_modifier": objc._C_OUT}}})
         return objc.lookUpClass("SMAppService").mainAppService()
     except Exception as e:
         print(f"Start at Login unavailable: {e}")
