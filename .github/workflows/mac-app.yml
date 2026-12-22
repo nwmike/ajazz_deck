@@ -1,0 +1,45 @@
+name: mac app
+
+# Pushing a tag like v1.0.0 builds the app and publishes it as a GitHub release.
+# "Run workflow" only builds and tests it; the zip is attached to the run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) export AJAZZ_VERSION="${GITHUB_REF_NAME#v}";; esac
+          bash packaging/mac/build.sh
+      - name: The app starts and serves the editor
+        run: |
+          "dist/Ajazz Deck.app/Contents/MacOS/Ajazz Deck" &
+          for i in $(seq 30); do
+            curl -fs -m 2 "http://localhost:8765/preview/key?page=0&pos=1" -o key.png && break
+            sleep 1
+          done
+          cat ~/Library/Logs/ajazz_deck.log
+          file key.png | grep "PNG image"
+          curl -fs http://localhost:8765/ | grep -q "Ajazz Deck"
+          kill %1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-app
+          path: dist/*.zip
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Ajazz Deck ${GITHUB_REF_NAME#v}" --generate-notes

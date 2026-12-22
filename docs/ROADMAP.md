@@ -53,7 +53,8 @@ The code paths exist but have never run on Windows.
 - [x] Quieter logs (`--verbose`; "Waiting for deck" now logged once per reason, not every 3 s): the `Front app:` lines are useful for debugging but noisy. Put them
       behind a `--verbose` flag or env var.
 - [x] macOS menu-bar app (`ajazz_deck/mac_app.py`, `packaging/mac/build.sh`, PyInstaller).
-- [ ] Mac app: build the zip in CI and attach it to GitHub releases; Intel build; notarization
+- [x] Mac app built in CI; pushing a `v*` tag publishes a release (`.github/workflows/mac-app.yml`).
+- [ ] Mac app: Intel build; notarization
       (needs a paid Apple Developer account) so downloads open without a warning.
 - [ ] `pyproject.toml` so `pipx install .` works.
 
