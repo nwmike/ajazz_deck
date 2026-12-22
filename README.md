@@ -47,7 +47,25 @@ python3 ajazz_deck.py --open         # starts the driver and opens the editor
 
 Close the vendor app first: only one program can own the deck at a time.
 
-### macOS: start at login
+### macOS app (menu bar)
+
+Builds a standalone **Ajazz Deck.app** with Python inside, for the kind of Mac you build it on:
+
+```bash
+bash packaging/mac/build.sh      # makes dist/Ajazz Deck.app and a zip
+```
+
+Move it to **Applications** and open it. It lives in the menu bar: deck status, **Open
+Editor**, **Start at Login**, **Show Log** and **Quit**. It uses the same settings folder as
+the script, and offers to replace the start-at-login script if you installed that. Grant the
+permissions below to **Ajazz Deck** instead of Python.
+
+The app isn't notarized by Apple, so a downloaded copy is blocked the first time: allow it
+with **Open Anyway** in **System Settings → Privacy & Security**. After a rebuild, macOS may
+ask for permissions again; set `SIGN_ID` to your own signing certificate to avoid that (don't
+share that build: it contains the certificate's name).
+
+### macOS: start at login (script)
 
 ```bash
 bash install_mac.sh              # install (and start now)

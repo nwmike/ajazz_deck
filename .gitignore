@@ -12,3 +12,7 @@ CLAUDE.md
 
 # Original full-size photos (resized copies live in docs/img/)
 images/
+
+# macOS app build
+build/
+dist/

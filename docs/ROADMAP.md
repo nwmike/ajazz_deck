@@ -52,6 +52,9 @@ The code paths exist but have never run on Windows.
       matching, render smoke tests for every live type × theme, release-redraw regression.
 - [x] Quieter logs (`--verbose`; "Waiting for deck" now logged once per reason, not every 3 s): the `Front app:` lines are useful for debugging but noisy. Put them
       behind a `--verbose` flag or env var.
+- [x] macOS menu-bar app (`ajazz_deck/mac_app.py`, `packaging/mac/build.sh`, PyInstaller).
+- [ ] Mac app: build the zip in CI and attach it to GitHub releases; Intel build; notarization
+      (needs a paid Apple Developer account) so downloads open without a warning.
 - [ ] `pyproject.toml` so `pipx install .` works.
 
 ## 4. Features the owner asked about
