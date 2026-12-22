@@ -10,6 +10,7 @@ Modules, in dependency order:
     config   presets, DEFAULT_CONFIG, migrate(), load/save
     live     front app, now playing, stats, weather, live_loop thread
     render   fonts, MDI icons, render_key(), render_side()
+    sim      Microsoft Flight Simulator over SimConnect (Windows)
     apps     installed apps + app icons (editor)
     actions  run_action(): open, keys, text, shell, page, editor
     state    State + snapshot()

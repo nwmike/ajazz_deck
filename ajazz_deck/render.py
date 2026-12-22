@@ -9,6 +9,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 from .common import DATA_DIR, http_get, icon_path
 from .device import SIDE_W
 from .live import WMO, get_weather, live_get
+from .sim import NUMBERS, SWITCHES, is_sim
 
 _font_cache = {}
 FONT_BOLD = ["/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/SFNS.ttf",
@@ -241,6 +242,9 @@ def render_live(k, theme, pos=None) -> Image.Image:
         d.text((S / 2, 148), time.strftime("%a %d %b", now).upper() if future else time.strftime("%a %d %b", now),
                font=font(24, future), fill=sub, anchor="mm")
         return img
+
+    if kind == "sim":
+        return _sim_key(img, d, live.get("show"), k, future, acc, txt, sub, bg)
 
     if kind == "browser":
         br = live_get("browser")
@@ -481,6 +485,9 @@ def _render_side(side: dict, theme="future", page_name="") -> Image.Image:
     d.line([(10, y), (W - 10, y)], fill=(40, 48, 64), width=2)
     y += 14
 
+    sim = live_get("sim") if kind == "auto" and is_sim(live_get("front")) else None
+    if sim:
+        return _side_sim(img, d, sim, y, W, H, sub, future)
     fi = live_get("finder") if kind == "auto" else None
     if fi:
         return _side_finder(img, d, fi, y, W, H, acc, sub, future)
@@ -708,6 +715,79 @@ def browser_view(br):
     host = "." + (br.get("site") or "").lower() + "."
     glyph = next((g for key, g in SITE_GLYPHS if f".{key}." in host), "web")   # whole labels: x.com != dropbox.com
     return glyph, short_site(br.get("site") or ""), br.get("title") or ""
+
+
+def _sim_key(img, d, show, k, future, acc, txt, sub, bg):
+    """A Flight Simulator key: a switch that lights up when on, or a value."""
+    S = 200
+    sim = live_get("sim") or {}
+    val = sim.get(show)
+    if show in SWITCHES:
+        glyph, label = SWITCHES[show]
+        on = bool(val)
+        dim = (71, 85, 105)
+        if future:
+            col, cap = (acc, txt) if on else (dim, sub)
+        else:   # classic: the whole key lights up
+            d.rectangle([0, 0, S, S], fill=bg if on else (30, 36, 48))
+            col, cap = ((255, 255, 255),) * 2 if on else ((100, 116, 139),) * 2
+        draw_glyph(img, glyph, (S / 2, 76, 84), col, col if future and on else None)
+        text = label.upper() if future else label
+        d.text((S / 2, 142), text, font=font(_fit_text(d, text, S - 28, 28, future), future), fill=cap, anchor="mm")
+        state = "--" if val is None else "ON" if on else "OFF"
+        d.text((S / 2, 172), state, font=font(20, future), fill=cap, anchor="mm")
+        return img
+    label = NUMBERS.get(show, show or "Flight Simulator")
+    unit, frac = "", None
+    if val is None:
+        big = "--"
+    elif show == "flaps":
+        big, top = "UP" if val == 0 else f"{val:.0f}", sim.get("flaps_max")
+        unit, frac = (f"of {top:.0f}", val / top) if top else ("", None)
+    elif show == "fuel":
+        top = sim.get("fuel_max")
+        big, unit = f"{val:.0f}", "gal"
+        frac = val / top if top else None
+    elif show == "heading":
+        big = f"{int(val) % 360 or 360:03d}°"
+    elif show == "trim":
+        big = f"{val:+.0f}%" if val else "0%"
+    else:
+        big = f"{val:,.0f}"
+        unit = {"airspeed": "kt", "altitude": "ft", "vspeed": "ft/min"}.get(show, "")
+    cap = label.upper() if future else label
+    d.text((S / 2, 38), cap, font=font(_fit_text(d, cap, S - 28, 26, future), future), fill=sub, anchor="mm")
+    d.text((S / 2, 96), big, font=font(_fit_text(d, big, S - 28, 62, future), future), fill=txt, anchor="mm")
+    if unit:
+        d.text((S / 2, 140), unit, font=font(22, future), fill=sub, anchor="mm")
+    if frac is not None:
+        low = show == "fuel" and frac < 0.15
+        frac = max(0.0, min(1.0, frac))
+        d.rounded_rectangle([28, 162, S - 28, 174], radius=6, fill=mix(bg, (0, 0, 0), 0.4))
+        if frac:
+            d.rounded_rectangle([28, 162, 28 + max(12, (S - 56) * frac), 174], radius=6,
+                                fill=(248, 113, 113) if low else acc)
+    return img
+
+
+def _side_sim(img, d, sim, y, W, H, sub, future):
+    """Side strip while flying: speed, altitude, heading, climb. Turns red on a stall warning."""
+    if sim.get("stall") and not sim.get("on_ground"):
+        d.rectangle([0, y - 8, W, y + 22], fill=(220, 38, 38))
+        d.text((W / 2, y + 7), "STALL", font=font(22, True), fill="white", anchor="mm")
+    else:
+        d.text((W / 2, y + 4), "FLIGHT", font=font(12, True), fill=(56, 189, 248), anchor="mm")
+    y += 38
+    num = lambda k, f: "--" if sim.get(k) is None else f(sim[k])
+    step = (H - 24 - y) / 3.4
+    for label, text in (("KT", num("airspeed", lambda v: f"{v:.0f}")),
+                        ("FT", num("altitude", lambda v: f"{v:,.0f}")),
+                        ("HDG", num("heading", lambda v: f"{int(v) % 360 or 360:03d}°")),
+                        ("FT/MIN", num("vspeed", lambda v: f"{v:+,.0f}" if v else "0"))):
+        d.text((W / 2, y), label, font=font(12, True), fill=sub, anchor="mm")
+        d.text((W / 2, y + 22), text, font=font(_fit_text(d, text, W - 8, 26, future), future), fill="white", anchor="mm")
+        y += step
+    return img
 
 
 def _side_browser(img, d, br, y, W, H, acc, sub, future):

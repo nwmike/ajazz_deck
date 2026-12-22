@@ -7,6 +7,7 @@ import webbrowser
 
 from .common import IS_MAC, IS_WIN, PORT
 from .live import LIVE, LIVE_LOCK, _running, live_get
+from .sim import send as sim_send
 
 _kb = None
 MEDIA = {"mute": "media_volume_mute", "volup": "media_volume_up", "voldown": "media_volume_down",
@@ -85,6 +86,8 @@ def run_action(action: dict, state=None):
                     LIVE["xcode_pending"] = {"do": do, "t": time.time()}
                 subprocess.run(["osascript", "-e", f'tell application "Xcode" to {do} active workspace document'],
                                capture_output=True, timeout=10)
+        elif kind == "sim":
+            sim_send(action.get("do"))
         elif kind == "editor":
             webbrowser.open(f"http://localhost:{PORT}")
     except Exception as e:

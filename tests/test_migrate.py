@@ -11,6 +11,7 @@ MY_KEY = {"label": "Mine", "color": "#123456", "action": {"type": "shell", "cmd"
 def mac(request, monkeypatch):
     """Run the test as macOS and as another OS (Finder preset is Mac-only)."""
     monkeypatch.setattr(config, "IS_MAC", request.param)
+    monkeypatch.setattr(config, "IS_WIN", False)
     return request.param
 
 
@@ -36,7 +37,7 @@ def page_names(cfg):
 def test_v1_flat_keys_become_first_page(with_spotify, mac):
     old = {"brightness": 40, "keys": {"3": MY_KEY}}
     cfg = config.migrate(old)
-    assert cfg["v"] == 9
+    assert cfg["v"] == 10
     assert cfg["pages"][0]["name"] == "Main"
     assert cfg["pages"][0]["keys"]["3"] == MY_KEY
     assert cfg["brightness"] == 40
@@ -61,7 +62,7 @@ def test_migrate_is_idempotent(with_spotify, mac):
 
 
 def test_current_config_is_left_alone(with_spotify, mac):
-    cfg = {"v": 9, "theme": "classic", "auto_switch": False, "brightness": 10,
+    cfg = {"v": 10, "theme": "classic", "auto_switch": False, "brightness": 10,
            "side": {"type": "text", "height": 360, "text": "hi"},
            "pages": [{"name": "Only", "apps": [], "keys": {"1": MY_KEY}}]}
     assert config.migrate(cfg) == cfg
@@ -97,7 +98,7 @@ def test_default_config_is_current():
 
 def test_v5_gets_finder_page_on_mac_only(with_spotify, mac):
     cfg = config.migrate({"v": 5, "pages": [{"name": "Home", "keys": {"1": MY_KEY}}]})
-    assert cfg["v"] == 9
+    assert cfg["v"] == 10
     assert page_names(cfg) == ["Home"] + finder(mac)
     assert cfg["pages"][0]["keys"] == {"1": MY_KEY}
     if mac:
@@ -118,7 +119,7 @@ def coding_v6():
 
 def test_v6_adds_xcode_page_and_moves_xcode_off_untouched_coding(with_spotify, mac):
     cfg = config.migrate({"v": 6, "pages": [{"name": "Home"}, coding_v6()]})
-    assert cfg["v"] == 9
+    assert cfg["v"] == 10
     assert page_names(cfg) == ["Home", "Coding"] + (["Xcode"] if mac else [])
     coding = cfg["pages"][1]
     assert coding["keys"] == {"1": MY_KEY}
@@ -159,7 +160,7 @@ def browsing_v7(key12):
 def test_v7_swaps_untouched_100_percent_key_on_mac(with_spotify, mac):
     cfg = config.migrate({"v": 7, "pages": [browsing_v7(copy.deepcopy(config.BROWSING_KEY12_V7))]})
     keys = cfg["pages"][0]["keys"]
-    assert cfg["v"] == 9 and keys["1"] == MY_KEY
+    assert cfg["v"] == 10 and keys["1"] == MY_KEY
     assert keys["12"] == (config.TAB_KEY if mac else config.BROWSING_KEY12_V7)
 
 
@@ -175,9 +176,19 @@ def test_new_config_browsing_key_12(with_spotify, mac):
     assert browsing["keys"]["12"] == (config.TAB_KEY if mac else config.BROWSING_KEY12_V7)
 
 
+@pytest.mark.parametrize("win", [True, False])
+def test_v10_adds_flight_page_on_windows_only(monkeypatch, win):
+    monkeypatch.setattr(config, "IS_WIN", win)
+    home = {"name": "Home", "apps": [], "keys": {"1": MY_KEY}}
+    cfg = config.migrate({"v": 9, "pages": [copy.deepcopy(home)]})
+    assert page_names(cfg) == ["Home"] + (["Flight"] if win else []) and cfg["pages"][0] == home
+    mine = {"name": "flight", "apps": [], "keys": {"3": MY_KEY}}
+    assert config.migrate({"v": 9, "pages": [home, mine]})["pages"][1] == mine
+
+
 def test_v9_adds_return_after_once(mac):
     pages = [{"name": "Home", "apps": [], "keys": {"1": MY_KEY}}]
     cfg = config.migrate({"v": 8, "pages": copy.deepcopy(pages)})
-    assert cfg["v"] == 9 and cfg["return_after"] == 15 and cfg["pages"] == pages
+    assert cfg["v"] == 10 and cfg["return_after"] == 15 and cfg["pages"] == pages
     cfg["return_after"] = 0
     assert config.migrate(cfg)["return_after"] == 0

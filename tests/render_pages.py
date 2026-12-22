@@ -46,9 +46,15 @@ APP_LIVE = {
 }
 
 
+APP_LIVE["flight"] = {"front": "FlightSimulator2024", "sim": dict(
+    airspeed=104, altitude=3480, heading=274, vspeed=-320, stall=0, on_ground=0, flaps=1, flaps_max=3, trim=4,
+    fuel=38.2, fuel_max=56, parking_brake=0, landing_light=1, taxi_light=0, nav_light=1, strobe_light=1,
+    beacon_light=1, fuel_pump=1, pitot_heat=0)}
+
+
 def set_app_live(page_name):
     with live.LIVE_LOCK:
-        live.LIVE.update({k: None for k in ('finder', 'xcode', 'browser')})
+        live.LIVE.update({k: None for k in ('finder', 'xcode', 'browser', 'sim')}, front="")
         live.LIVE.update(APP_LIVE.get(page_name.lower(), {}))
     live._weather[(41.85, -87.65, "f")] = {"temp": 38, "code": 61, "day": True, "hi": 44, "lo": 31, "t": time.time()}
 
@@ -77,6 +83,8 @@ def main():
             cfg = config.migrate(json.load(f))
     else:
         cfg = config.migrate(json.loads(json.dumps(config.DEFAULT_CONFIG)))
+    if not any(p["name"] == "Flight" for p in cfg["pages"]) and len(sys.argv) <= 2:
+        cfg["pages"].append(json.loads(json.dumps(config.FLIGHT_PAGE)))   # Windows only, but show it
     cfg["side"].setdefault("live", {"type": "weather", "name": "Chicago, Illinois, US",
                                      "lat": 41.85, "lon": -87.65, "units": "f"})
     render.mdi_names()

@@ -3,7 +3,7 @@ import copy
 import json
 import os
 
-from .common import CONFIG_PATH, DATA_DIR, ICON_DIR, IS_MAC
+from .common import CONFIG_PATH, DATA_DIR, ICON_DIR, IS_MAC, IS_WIN
 
 def _k(glyph, label, color, action):
     return {"glyph": glyph, "label": label, "color": color, "action": action}
@@ -129,6 +129,33 @@ MAC_PRESET_PAGES = [
          "14": _k("eye-outline", "Canvas", "#f472b6", _keys("cmd+alt+enter")),
          "15": HOME_KEY}},
 ]
+
+
+def _sim(show, color, do=None):
+    k = {"live": {"type": "sim", "show": show}, "color": color}
+    return dict(k, action={"type": "sim", "do": do}) if do else k
+
+
+# Microsoft Flight Simulator (Windows only), laid out for small propeller planes.
+FLIGHT_PAGE = {
+    "name": "Flight",
+    "apps": ["FlightSimulator2024", "FlightSimulator"],
+    "keys": {
+        "1": _k("chevron-up", "Flaps up", "#38bdf8", {"type": "sim", "do": "flaps_up"}),
+        "2": _sim("flaps", "#38bdf8"),
+        "3": _k("chevron-down", "Flaps down", "#38bdf8", {"type": "sim", "do": "flaps_down"}),
+        "4": _k("arrow-bottom-right", "Nose down", "#a78bfa", {"type": "sim", "do": "trim_down"}),
+        "5": _k("arrow-top-right", "Nose up", "#a78bfa", {"type": "sim", "do": "trim_up"}),
+        "6": _sim("landing_light", "#fbbf24", "landing_light"),
+        "7": _sim("taxi_light", "#fbbf24", "taxi_light"),
+        "8": _sim("nav_light", "#34d399", "nav_light"),
+        "9": _sim("strobe_light", "#22d3ee", "strobe_light"),
+        "10": _sim("beacon_light", "#fb923c", "beacon_light"),
+        "11": _sim("parking_brake", "#f87171", "parking_brake"),
+        "12": _sim("fuel_pump", "#fb923c", "fuel_pump"),
+        "13": _sim("pitot_heat", "#fb923c", "pitot_heat"),
+        "14": _sim("fuel", "#34d399"),
+        "15": HOME_KEY}}
 # Browsing page key 12 before v8, and the live tab key that replaces it on macOS.
 BROWSING_KEY12_V7 = _k("magnify-close", "100%", "#94a3b8", _keys("cmd+0"))
 TAB_KEY = {"live": {"type": "browser"}, "color": "#38bdf8",
@@ -143,7 +170,7 @@ def mac_preset(name):
 
 
 def preset_pages():
-    pages = copy.deepcopy(PRESET_PAGES + (MAC_PRESET_PAGES if IS_MAC else []))
+    pages = copy.deepcopy(PRESET_PAGES + (MAC_PRESET_PAGES if IS_MAC else []) + ([FLIGHT_PAGE] if IS_WIN else []))
     if IS_MAC:  # the tab title can only be read on macOS
         next(p for p in pages if p["name"] == "Browsing")["keys"]["12"] = copy.deepcopy(TAB_KEY)
     for p in pages:
@@ -154,7 +181,7 @@ def preset_pages():
 
 
 DEFAULT_CONFIG = {
-    "v": 9,
+    "v": 10,
     "theme": "future",
     "auto_switch": True,
     "return_after": 15,
@@ -233,6 +260,11 @@ def migrate(old: dict) -> dict:
         # Idle seconds before a page picked on the deck returns to the front app's page.
         cfg.setdefault("return_after", 15)
         cfg["v"] = 9
+    if cfg.get("v", 9) < 10:
+        # Flight Simulator page (Windows). Skipped if there's already a page with that name.
+        if IS_WIN and "flight" not in {p.get("name", "").lower() for p in cfg["pages"]}:
+            cfg["pages"].append(copy.deepcopy(FLIGHT_PAGE))
+        cfg["v"] = 10
     cfg.setdefault("theme", "future")
     cfg.setdefault("auto_switch", True)
     return cfg

@@ -15,7 +15,7 @@ from .common import IS_MAC, IS_WIN, http_get
 
 LIVE = {"cpu": None, "mem": None, "bat": None, "charging": False,
         "np": None, "front": "", "recent": [], "finder": None, "xcode": None,
-        "xcode_pending": None, "browser": None}
+        "xcode_pending": None, "browser": None, "sim": None}
 LIVE_LOCK = threading.Lock()
 
 

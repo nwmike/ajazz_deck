@@ -16,6 +16,7 @@ from .apps import app_icon, list_apps, safe_name
 from .common import ICON_DIR, PORT, icon_path
 from .live import LIVE, LIVE_LOCK, geocode
 from .render import MDI_TTF, mdi_names, render_key, render_side
+from .sim import EVENTS, NUMBERS, SWITCHES
 from .state import State
 
 EDITOR_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "editor.html")
@@ -80,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
                 body["front"] = LIVE["front"]
                 body["recent"] = list(LIVE["recent"])
                 body["np"] = LIVE["np"]
+            body["sim"] = {"shows": [[k, v[1]] for k, v in SWITCHES.items()] + list(NUMBERS.items()),
+                           "does": [[k, v[2]] for k, v in EVENTS.items()]}
             body["psutil"] = psutil is not None
             return self._send(200, body)
         if u.path == "/api/apps":

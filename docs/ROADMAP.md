@@ -22,6 +22,19 @@ The code paths exist but have never run on Windows.
 - [ ] Start at login: add `install_windows.ps1` (Task Scheduler "At log on", run
       `pythonw.exe ajazz_deck.py` so no console window), with an uninstall switch.
 
+### Flight Simulator 2024 (`ajazz_deck/sim.py`, config v10; built against a fake DLL only)
+
+Check on the PC, with a Cessna-type plane:
+- [ ] Process name in the `Front app:` log line (assumed `FlightSimulator2024`).
+- [ ] Where the 2024 SDK puts `SimConnect.dll` (assumed `C:\MSFS 2024 SDK\SimConnect SDK\lib`).
+- [ ] Connects, and reconnects after the simulator is restarted.
+- [ ] Every key shows a value (not `--`) and every press works. `--verbose` logs names the
+      simulator rejects. Not confirmed in Microsoft's docs: `INDICATED ALTITUDE`, `STALL WARNING`,
+      `SIM ON GROUND`, `LIGHT *`, `PITOT HEAT`, and the event `TOGGLE_ELECT_FUEL_PUMP1` (newer
+      planes may need `FUELSYSTEM_PUMP_TOGGLE` with a pump number).
+- [ ] Trim: is 4 steps per press a useful amount?
+- [ ] Works in career mode.
+
 ## 2. GitHub release prep
 
 - [x] Repo: `nwmike/ajazz_deck`, description and topics set. Repo name suggestion: `ajazz-deck` (or `akp153e-deck`). Add topics: ajazz,

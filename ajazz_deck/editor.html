@@ -188,7 +188,7 @@ function pagePanel(ed){
 }
 
 /* ---------- key editor ---------- */
-const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['xcode','Xcode build status'],['browser','Browser tab'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
+const LIVE_KINDS=[['nowplaying','Now playing'],['finder','Finder folder'],['xcode','Xcode build status'],['browser','Browser tab'],['sim','Flight Simulator'],['weather','Weather'],['cpu','CPU'],['mem','Memory'],['bat','Battery'],['clock','Clock']];
 function renderEditor(){
   const ed=$('editor');
   if(sel=='side')return sideEditor(ed);
@@ -198,8 +198,9 @@ function renderEditor(){
   let h=`<h2>Key ${sel}</h2><div class="seg" style="margin-bottom:8px"><button id="tBtn" class="${isLive?'':'on'}">Button</button><button id="tLive" class="${isLive?'on':''}">Live info</button></div>`;
   if(isLive){
     const L=k.live;
-    h+=field('Shows','<select id="lkind">'+LIVE_KINDS.map(([v,t])=>`<option value="${v}" ${L.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
+    h+=field('Shows','<select id="lkind">'+LIVE_KINDS.filter(([v])=>v!='sim'||IS_WIN||L.type=='sim').map(([v,t])=>`<option value="${v}" ${L.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
     if(L.type=='weather')h+=cityFields(L);
+    if(L.type=='sim')h+=field('Value','<select id="simshow">'+META.sim.shows.map(([v,t])=>`<option value="${v}" ${L.show==v?'selected':''}>${esc(t)}</option>`).join('')+'</select>');
     if(L.type=='nowplaying')h+='<p class="hint">Spotify or Apple Music. macOS will ask once to let Python see what’s playing.</p>';
     if(['cpu','mem','bat'].includes(L.type)&&!META.psutil)h+='<p class="hint" style="color:var(--warn)">Needs psutil: run <code>pip3 install psutil</code>, then restart the driver.</p>';
   }else{
@@ -218,7 +219,7 @@ function renderEditor(){
   }
   h+=field(colorLbl,'<div class="row"><input type="color" id="color" value="'+(k.color||(isLive?'#22d3ee':'#22d3ee'))+'"><span class="hint" style="margin:0">'+(future()?'Frame, glow and icon tint':'Key background')+'</span></div>');
   const a=k.action||{type:'none'};
-  h+=field('When pressed','<select id="atype">'+[['none','Nothing'],['open','Open app, file or website'],['keys','Keyboard shortcut'],['text','Type text'],['shell','Run command'],['page','Go to page'],['editor','Open this editor']].concat(IS_WIN?[]:[['xcode','Xcode: build, run, test']]).map(([v,t])=>`<option value="${v}" ${a.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
+  h+=field('When pressed','<select id="atype">'+[['none','Nothing'],['open','Open app, file or website'],['keys','Keyboard shortcut'],['text','Type text'],['shell','Run command'],['page','Go to page'],['editor','Open this editor']].concat(IS_WIN||a.type=='sim'?[['sim','Flight Simulator control']]:[]).concat(IS_WIN?[]:[['xcode','Xcode: build, run, test']]).map(([v,t])=>`<option value="${v}" ${a.type==v?'selected':''}>${t}</option>`).join('')+'</select>');
   h+=`<div id="afields"></div><div class="row" style="margin-top:16px"><button class="pri" id="test">Test action</button><button class="danger" id="clear">Clear key</button></div>`;
   ed.innerHTML=h;
 
@@ -230,7 +231,8 @@ function renderEditor(){
   $('clear').onclick=()=>{delete keys()[sel];save(1);renderEditor()};
   if(isLive){
     $('lkind').onchange=e=>{const kk=set();kk.live={type:e.target.value,units:'f'};
-      if(e.target.value=='nowplaying'&&(!kk.action||kk.action.type=='none'))kk.action={type:'keys',combo:'play'};save(1);renderEditor()};
+      if(e.target.value=='nowplaying'&&(!kk.action||kk.action.type=='none'))kk.action={type:'keys',combo:'play'};if(e.target.value=='sim')kk.live={type:'sim',show:'landing_light'};save(1);renderEditor()};
+    if($('simshow'))$('simshow').onchange=e=>{const kk=set(),v=e.target.value;kk.live={type:'sim',show:v};if(META.sim.does.some(([d])=>d==v)&&(!kk.action||['none','sim'].includes(kk.action.type)))kk.action={type:'sim',do:v};save(1);renderEditor()};
     if(k.live.type=='weather')wireCity(k.live,()=>{const kk=set();if(!kk.action||kk.action.type=='none'||/google\.com\/search/.test(kk.action.target||''))kk.action={type:'open',target:'https://www.google.com/search?q=weather+'+encodeURIComponent(kk.live.name||'')}});
   }else{
     $('up').onclick=()=>$('file').click();
@@ -317,6 +319,9 @@ function actionFields(){
     const XA=[['build','Build'],['run','Run'],['test','Test'],['clean','Clean'],['stop','Stop']];
     F.innerHTML=field('Xcode action','<select id="xa">'+XA.map(([v,t])=>`<option value="${v}" ${(a.do||'build')==v?'selected':''}>${t}</option>`).join('')+'</select>')+'<p class="hint">Runs on the project open in Xcode. The build status key shows its progress.</p>';
     const xa=$('xa');const setx=()=>{set().action={type:'xcode',do:xa.value};save(1)};xa.onchange=setx;if(!a.do)setx();
+  }else if(a.type=='sim'){
+    F.innerHTML=field('Control','<select id="simdo">'+META.sim.does.map(([v,t])=>`<option value="${v}" ${a.do==v?'selected':''}>${esc(t)}</option>`).join('')+'</select>')+'<p class="hint">Works while Flight Simulator is running and connected.</p>';
+    const sd=$('simdo');const sets=()=>{set().action={type:'sim',do:sd.value};save(1)};sd.onchange=sets;if(!a.do)sets();
   }else F.innerHTML='';
 }
 async function fetchAppIcon(path,quiet){
@@ -337,6 +342,7 @@ async function autoIcons(){
     else if(a.type=='text'){k.glyph='form-textbox';n++}
     else if(a.type=='shell'){k.glyph='console';n++}
     else if(a.type=='xcode'){k.glyph={run:'play',test:'flask-outline',clean:'broom',stop:'stop'}[a.do]||'hammer';n++}
+    else if(a.type=='sim'){k.glyph='airplane';n++}
     else if(a.type=='page'){k.glyph=a.page=='prev'?'arrow-left-bold':a.page===0?'home':'arrow-right-bold';n++}
     else if(a.type=='editor'){k.glyph='pencil';n++}}
   save(1);renderEditor();toast(n?`Added ${n} icon${n>1?'s':''}`:'Every key already has an icon');

@@ -83,6 +83,13 @@ py ajazz_deck.py --open
 Now playing isn't implemented on Windows yet, and there is no start-at-login script yet.
 See [the roadmap](docs/ROADMAP.md).
 
+#### Microsoft Flight Simulator (not yet tried with the real simulator)
+
+A **Flight** page for small propeller planes appears while the simulator is in front: flaps,
+trim, lights, parking brake, fuel pump, pitot heat and fuel, with speed, altitude, heading and
+climb on the side strip. It needs `SimConnect.dll` from the simulator's free SDK: install the
+SDK, or copy the DLL to `%APPDATA%\AjazzDeck\`.
+
 ### Linux (untested)
 
 Give your user access to the deck with a udev rule, then replug it:
