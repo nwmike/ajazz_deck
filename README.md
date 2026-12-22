@@ -49,21 +49,24 @@ Close the vendor app first: only one program can own the deck at a time.
 
 ### macOS app (menu bar)
 
-Builds a standalone **Ajazz Deck.app** with Python inside, for the kind of Mac you build it on:
+For Apple silicon Macs, macOS 13 or later. No Python needed:
+
+1. Download the zip from the [latest release](../../releases/latest) and open it.
+2. Move **Ajazz Deck** to **Applications** and open it.
+
+It lives in the menu bar: deck status, **Open Editor**, **Start at Login**, **Show Log** and
+**Quit**. It uses the same settings folder as the script, and offers to replace the
+start-at-login script if you installed that. Grant the permissions below to **Ajazz Deck**
+instead of Python. The released app is signed and notarized by Apple.
+
+To build it yourself, for the kind of Mac you build it on:
 
 ```bash
 bash packaging/mac/build.sh      # makes dist/Ajazz Deck.app and a zip
 ```
 
-Move it to **Applications** and open it. It lives in the menu bar: deck status, **Open
-Editor**, **Start at Login**, **Show Log** and **Quit**. It uses the same settings folder as
-the script, and offers to replace the start-at-login script if you installed that. Grant the
-permissions below to **Ajazz Deck** instead of Python.
-
-The app isn't notarized by Apple, so a downloaded copy is blocked the first time: allow it
-with **Open Anyway** in **System Settings → Privacy & Security**. After a rebuild, macOS may
-ask for permissions again; set `SIGN_ID` to your own signing certificate to avoid that (don't
-share that build: it contains the certificate's name).
+After a rebuild, macOS may ask for permissions again; set `SIGN_ID` to your own signing
+certificate to avoid that (the build then contains the certificate's name).
 
 ### macOS: start at login (script)
 
@@ -137,6 +140,7 @@ keys can run shell commands.
 | "Waiting for deck" / deck not detected | macOS: allow it under **Allow accessories to connect**, then replug. Close the vendor app. Run `python3 tools/ajazz_probe.py list` (with the driver stopped) to see what the OS reports. |
 | Keys stay blank or show garbage | Probably a different hardware revision (packet size or image format). Open a [device report](../../issues/new/choose) with the `list` output. |
 | Shortcut / text keys do nothing | Grant **Accessibility** to the exact Python the driver runs with (see above), then restart the driver. |
+| Shortcut keys stop working after replacing the Mac app | Quit the app, remove **Ajazz Deck** from the **Accessibility** list with **–** (switching it off and on isn't enough), add it again with **+**, then reopen it. |
 | Now playing is empty | Grant **Automation** for Music/Spotify. It only asks apps that are already running. |
 | "Port 8765 is busy" | The driver is already running (maybe at login). Use that one, or set `AJAZZ_PORT`. |
 | The deck leaves the page I picked | After 15 s without a key press it returns to the front app's page. Change or turn that off with **Return after** at the top of the editor. |

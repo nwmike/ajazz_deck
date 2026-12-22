@@ -66,9 +66,9 @@ Check on the PC, with a Cessna-type plane:
 - [x] Quieter logs (`--verbose`; "Waiting for deck" now logged once per reason, not every 3 s): the `Front app:` lines are useful for debugging but noisy. Put them
       behind a `--verbose` flag or env var.
 - [x] macOS menu-bar app (`ajazz_deck/mac_app.py`, `packaging/mac/build.sh`, PyInstaller).
-- [x] Mac app built in CI; pushing a `v*` tag publishes a release (`.github/workflows/mac-app.yml`).
-- [ ] Mac app: Intel build; notarization
-      (needs a paid Apple Developer account) so downloads open without a warning.
+- [x] Mac app built and started in CI on demand (`.github/workflows/mac-app.yml`, unsigned).
+- [x] Signed and notarized Mac app: `packaging/mac/build.sh` with `SIGN_ID` and `NOTARY_PROFILE`.
+- [ ] Mac app: Intel build.
 - [ ] `pyproject.toml` so `pipx install .` works.
 
 ## 4. Features the owner asked about
